@@ -109,6 +109,9 @@
                     <button class="btn btn-outline px-4" id="tab-bulanan" onclick="switchTab('bulanan')">
                         <i class="bi bi-calendar-month me-2"></i> Rekap Bulanan
                     </button>
+                    <button class="btn btn-outline px-4" id="tab-pola" onclick="switchTab('pola')">
+                        <i class="bi bi-shield-exclamation me-2 text-warning"></i> Deteksi Siswa Berisiko (AI BK/Wali)
+                    </button>
                 </div>
 
                 <!-- Filters -->
@@ -171,6 +174,41 @@
                             </div>
                         </div>
                     </div>
+
+                    <div id="filter-pola" class="d-none">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold"><i class="bi bi-door-open me-1 text-primary"></i>Pilih Kelas</label>
+                                <select id="filter-kelas-pola" class="form-select">
+                                    <option value="">-- Pilih Kelas --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold"><i class="bi bi-calendar-range me-1 text-primary"></i>Rentang Analisis AI</label>
+                                <select id="filter-weeks-pola" class="form-select">
+                                    <option value="4" selected>4 Minggu Terakhir (Standar)</option>
+                                    <option value="2">2 Minggu Terakhir</option>
+                                    <option value="6">6 Minggu Terakhir</option>
+                                    <option value="8">8 Minggu Terakhir (2 Bulan)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold"><i class="bi bi-funnel me-1 text-primary"></i>Filter Tingkat Risiko</label>
+                                <select id="filter-risiko-pola" class="form-select" onchange="filterPolaTabel()">
+                                    <option value="ALL">Semua Siswa</option>
+                                    <option value="BERISIKO" selected>Hanya Siswa Berisiko (Tinggi & Sedang)</option>
+                                    <option value="TINGGI">Risiko Tinggi Saja</option>
+                                    <option value="SEDANG">Risiko Sedang Saja</option>
+                                    <option value="AMAN">Kondisi Aman Saja</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 d-flex gap-2">
+                                <button class="btn btn-warning flex-grow-1 fw-bold text-dark" id="btn-pola-submit" onclick="loadAnalisisPolaKelas()">
+                                    <i class="bi bi-cpu-fill me-1"></i> Analisis AI
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Stats Summary -->
@@ -202,6 +240,26 @@
                     <div class="stat-card">
                         <div class="stat-icon success"><i class="bi bi-bar-chart"></i></div>
                         <div class="stat-details"><h3 id="stat-persen-bulanan">0%</h3><p>Rata-rata Hadir</p></div>
+                    </div>
+                </div>
+
+                <!-- Pola & Early Warning Stats -->
+                <div class="stat-grid mb-4 d-none" id="stats-grid-pola">
+                    <div class="stat-card">
+                        <div class="stat-icon primary"><i class="bi bi-people"></i></div>
+                        <div class="stat-details"><h3 id="stat-pola-total">0</h3><p>Total Siswa Dianalisis</p></div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #dc3545;">
+                        <div class="stat-icon danger"><i class="bi bi-exclamation-triangle-fill"></i></div>
+                        <div class="stat-details"><h3 id="stat-pola-tinggi" class="text-danger">0</h3><p>Risiko Tinggi (Perlu Tindakan)</p></div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #ffc107;">
+                        <div class="stat-icon warning"><i class="bi bi-exclamation-circle-fill"></i></div>
+                        <div class="stat-details"><h3 id="stat-pola-sedang" class="text-warning">0</h3><p>Risiko Sedang (Perlu Pantauan)</p></div>
+                    </div>
+                    <div class="stat-card" style="border-left: 4px solid #198754;">
+                        <div class="stat-icon success"><i class="bi bi-shield-check"></i></div>
+                        <div class="stat-details"><h3 id="stat-pola-aman" class="text-success">0</h3><p>Kondisi Aman / Wajar</p></div>
                     </div>
                 </div>
 
@@ -255,6 +313,119 @@
                         <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Simpan</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Analisis Pola & Tindakan AI BK/Wali -->
+    <div class="modal fade" id="modalDetailPola" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
+                <div class="modal-header border-0 pb-2 bg-light">
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary" id="modal-pola-kelas">-</span>
+                            <span id="modal-pola-badge-risiko" class="badge bg-danger">RISIKO TINGGI</span>
+                        </div>
+                        <h4 class="fw-bold m-0 mt-1" id="modal-pola-nama">Nama Siswa</h4>
+                        <small class="text-muted">NIS: <span id="modal-pola-nis">-</span></small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <!-- Metrics Bar -->
+                    <div class="row g-2 mb-3 text-center">
+                        <div class="col-4">
+                            <div class="p-2 border rounded bg-light">
+                                <small class="text-muted d-block">Kehadiran 4 Pekan</small>
+                                <span class="fw-bold fs-5 text-primary" id="modal-pola-persen">0%</span>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 border rounded bg-light">
+                                <small class="text-muted d-block">Total Alpa</small>
+                                <span class="fw-bold fs-5 text-danger" id="modal-pola-alpa">0 Sesi</span>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 border rounded bg-light">
+                                <small class="text-muted d-block">Streak Alpa Maksimal</small>
+                                <span class="fw-bold fs-5 text-warning" id="modal-pola-streak">0 Sesi</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pola Terdeteksi -->
+                    <div class="mb-4">
+                        <label class="fw-bold small text-uppercase text-muted mb-2">
+                            <i class="bi bi-search me-1 text-primary"></i>Pola Tersembunyi yang Terdeteksi
+                        </label>
+                        <div id="modal-pola-list-badges" class="d-flex flex-wrap gap-2">
+                            <!-- Badges -->
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Naratif Gemini AI -->
+                    <div class="card border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%); border-left: 4px solid var(--primary-color) !important;">
+                        <div class="card-body p-3">
+                            <h6 class="fw-bold text-primary mb-2 d-flex align-items-center gap-2">
+                                <i class="bi bi-robot fs-5"></i> Ringkasan Naratif & Wawasan AI (Gemini)
+                            </h6>
+                            <p class="m-0 text-dark" id="modal-pola-naratif" style="white-space: pre-line; line-height: 1.6;">
+                                Memuat narasi analisis...
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Rekomendasi Tindakan BK & Wali Kelas -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="p-3 border rounded h-100" style="border-left: 4px solid #ffc107 !important; background-color: #fffdf5;">
+                                <h6 class="fw-bold text-warning-emphasis mb-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-heart text-warning fs-5"></i> Rekomendasi Guru BK
+                                </h6>
+                                <ul class="m-0 ps-3 small text-dark" id="modal-pola-bk" style="line-height: 1.6;">
+                                    <!-- BK items -->
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 border rounded h-100" style="border-left: 4px solid #0d6efd !important; background-color: #f7faff;">
+                                <h6 class="fw-bold text-primary mb-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-workspace text-primary fs-5"></i> Rekomendasi Wali Kelas
+                                </h6>
+                                <ul class="m-0 ps-3 small text-dark" id="modal-pola-wali" style="line-height: 1.6;">
+                                    <!-- Wali Kelas items -->
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- WhatsApp Action Box -->
+                    <div class="p-3 border rounded-3 bg-light">
+                        <h6 class="fw-bold text-success mb-2 d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-whatsapp me-2"></i>Kirim Dialog / Peringatan Dini ke Orang Tua</span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">WhatsApp Gateway</span>
+                        </h6>
+                        <div class="mb-2">
+                            <label class="form-label small text-muted mb-1">Nomor WhatsApp Orang Tua:</label>
+                            <input type="text" id="modal-pola-hp" class="form-control form-control-sm" placeholder="Contoh: 081234567890">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small text-muted mb-1">Draft Pesan Komunikasi AI (Dapat Diedit):</label>
+                            <textarea id="modal-pola-draft-wa" class="form-control" rows="4" style="font-size: 0.9rem; line-height: 1.5;"></textarea>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Pesan akan masuk antrean pengiriman WhatsApp resmi sekolah.</small>
+                            <button class="btn btn-success btn-sm px-3 fw-semibold" id="btn-kirim-wa-pola" onclick="kirimWaPola()">
+                                <i class="bi bi-send-fill me-1"></i> Kirim WhatsApp
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline" data-bs-dismiss="modal">Tutup</button>
+                </div>
             </div>
         </div>
     </div>
@@ -365,20 +536,38 @@
             }
 
             loadFilterOptions();
-            loadRekap();
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const requestedTab = urlParams.get('tab');
+            if (requestedTab === 'pola') {
+                switchTab('pola');
+            } else if (requestedTab === 'bulanan') {
+                switchTab('bulanan');
+            } else {
+                loadRekap();
+            }
         });
+
+        let currentPolaData = null;
+        let selectedSiswaPola = null;
 
         function switchTab(tab) {
             activeTab = tab;
             document.getElementById('tab-harian').classList.toggle('active', tab === 'harian');
             document.getElementById('tab-bulanan').classList.toggle('active', tab === 'bulanan');
+            document.getElementById('tab-pola').classList.toggle('active', tab === 'pola');
+            
             document.getElementById('filter-harian').classList.toggle('d-none', tab !== 'harian');
             document.getElementById('filter-bulanan').classList.toggle('d-none', tab !== 'bulanan');
+            document.getElementById('filter-pola').classList.toggle('d-none', tab !== 'pola');
+
             document.getElementById('stats-grid-harian').classList.toggle('d-none', tab !== 'harian');
             document.getElementById('stats-grid-bulanan').classList.toggle('d-none', tab !== 'bulanan');
+            document.getElementById('stats-grid-pola').classList.toggle('d-none', tab !== 'pola');
             
-            // Toggle Early Warning Button
+            // Toggle Early Warning Button & Export Button
             const btnEarlyWarning = document.getElementById('btn-early-warning');
+            const btnExport = document.getElementById('btn-export');
             if (btnEarlyWarning) {
                 if (tab === 'bulanan') {
                     btnEarlyWarning.classList.remove('d-none');
@@ -386,9 +575,20 @@
                     btnEarlyWarning.classList.add('d-none');
                 }
             }
+            if (btnExport) {
+                btnExport.classList.toggle('d-none', tab === 'pola');
+            }
 
-            document.getElementById('header-title').textContent = tab === 'harian' ? 'Rekap Harian' : 'Rekap Bulanan';
-            tab === 'harian' ? loadRekap() : loadRekapBulanan();
+            if (tab === 'harian') {
+                document.getElementById('header-title').textContent = 'Rekap Harian';
+                loadRekap();
+            } else if (tab === 'bulanan') {
+                document.getElementById('header-title').textContent = 'Rekap Bulanan';
+                loadRekapBulanan();
+            } else if (tab === 'pola') {
+                document.getElementById('header-title').textContent = 'Deteksi Siswa Berisiko (AI BK/Wali)';
+                loadAnalisisPolaKelas();
+            }
         }
 
         async function triggerEarlyWarning() {
@@ -459,8 +659,317 @@
                     populate('filter-kelas', result.data.kelas);
                     populate('filter-jurusan-bulanan', result.data.jurusan);
                     populate('filter-kelas-bulanan', result.data.kelas);
+                    
+                    // Populate filter kelas untuk pola AI
+                    const elPola = document.getElementById('filter-kelas-pola');
+                    if (elPola && result.data.kelas && result.data.kelas.length > 0) {
+                        elPola.innerHTML = '';
+                        result.data.kelas.forEach(k => {
+                            const opt = document.createElement('option');
+                            opt.value = k.id;
+                            opt.textContent = k.nama;
+                            elPola.appendChild(opt);
+                        });
+                    }
                 }
             } catch (e) {}
+        }
+
+        /**
+         * Load analisis pola absensi kelas dari API Gemini
+         */
+        async function loadAnalisisPolaKelas() {
+            const kelasSelect = document.getElementById('filter-kelas-pola');
+            let kelasId = kelasSelect ? kelasSelect.value : '';
+            if (!kelasId && kelasSelect && kelasSelect.options.length > 0) {
+                kelasId = kelasSelect.options[0].value;
+                kelasSelect.value = kelasId;
+            }
+
+            if (!kelasId) {
+                document.getElementById('rekap-content').innerHTML = `
+                    <div class="text-center p-5 text-muted bg-white rounded-4 shadow-sm">
+                        <i class="bi bi-info-circle fs-1 text-primary mb-3"></i>
+                        <p class="m-0">Silakan pilih kelas terlebih dahulu untuk memulai analisis pola AI.</p>
+                    </div>`;
+                return;
+            }
+
+            const weeks = document.getElementById('filter-weeks-pola')?.value || 4;
+            const content = document.getElementById('rekap-content');
+            const btnSubmit = document.getElementById('btn-pola-submit');
+            if (btnSubmit) {
+                btnSubmit.disabled = true;
+                btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Menganalisis...`;
+            }
+
+            content.innerHTML = `
+                <div class="text-center p-5 text-muted bg-white rounded-4 shadow-sm">
+                    <div class="spinner-border text-warning mb-3" style="width: 3rem; height: 3rem;"></div>
+                    <h5 class="fw-bold text-dark">Gemini AI Sedang Menganalisis Pola Absensi...</h5>
+                    <p class="text-muted m-0">Memproses data kehadiran ${weeks} pekan terakhir, mendeteksi tren tersembunyi (hari Senin, penurunan bertahap, streak alpa, mapel), serta menyusun rekomendasi Guru BK & Wali Kelas.</p>
+                </div>`;
+
+            try {
+                const res = await fetch(`/api/rekap/pola-absen/analisis-kelas/${kelasId}?weeks=${weeks}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const result = await res.json();
+
+                if (!result.success) {
+                    throw new Error(result.error || 'Gagal memuat analisis');
+                }
+
+                currentPolaData = result.data;
+
+                // Update Stats
+                const ringkasan = result.data.ringkasan;
+                document.getElementById('stat-pola-total').textContent = ringkasan.total_siswa;
+                document.getElementById('stat-pola-tinggi').textContent = ringkasan.total_berisiko_tinggi;
+                document.getElementById('stat-pola-sedang').textContent = ringkasan.total_berisiko_sedang;
+                document.getElementById('stat-pola-aman').textContent = ringkasan.total_aman;
+
+                filterPolaTabel();
+
+            } catch (err) {
+                content.innerHTML = `
+                    <div class="alert alert-danger p-4 rounded-4 shadow-sm text-center">
+                        <i class="bi bi-exclamation-octagon-fill fs-1 text-danger mb-2"></i>
+                        <h5 class="fw-bold">Gagal Menganalisis Pola Absensi</h5>
+                        <p class="m-0">${err.message}</p>
+                    </div>`;
+            } finally {
+                if (btnSubmit) {
+                    btnSubmit.disabled = false;
+                    btnSubmit.innerHTML = `<i class="bi bi-cpu-fill me-1"></i> Analisis AI`;
+                }
+            }
+        }
+
+        /**
+         * Filter tabel berdasarkan dropdown tingkat risiko
+         */
+        function filterPolaTabel() {
+            if (!currentPolaData) return;
+
+            const filterRisiko = document.getElementById('filter-risiko-pola')?.value || 'BERISIKO';
+            let list = currentPolaData.siswa || [];
+
+            if (filterRisiko === 'BERISIKO') {
+                list = list.filter(s => s.tingkat_risiko === 'TINGGI' || s.tingkat_risiko === 'SEDANG');
+            } else if (filterRisiko === 'TINGGI') {
+                list = list.filter(s => s.tingkat_risiko === 'TINGGI');
+            } else if (filterRisiko === 'SEDANG') {
+                list = list.filter(s => s.tingkat_risiko === 'SEDANG');
+            } else if (filterRisiko === 'AMAN') {
+                list = list.filter(s => s.tingkat_risiko === 'AMAN' || s.tingkat_risiko === 'RENDAH');
+            }
+
+            renderPolaTabel(list);
+        }
+
+        /**
+         * Render tabel siswa berisiko dan insight
+         */
+        function renderPolaTabel(siswaList) {
+            const content = document.getElementById('rekap-content');
+
+            if (siswaList.length === 0) {
+                content.innerHTML = `
+                    <div class="text-center p-5 text-muted bg-white rounded-4 shadow-sm">
+                        <i class="bi bi-check-circle-fill text-success" style="font-size: 3rem;"></i>
+                        <h5 class="fw-bold text-dark mt-3">Tidak Ada Siswa Berisiko pada Kriteria Ini</h5>
+                        <p class="text-muted m-0">Semua kehadiran siswa dalam kategori ini stabil atau berada dalam batas aman.</p>
+                    </div>`;
+                return;
+            }
+
+            let rows = siswaList.map((s, idx) => {
+                let badgeRisiko = '';
+                if (s.tingkat_risiko === 'TINGGI') {
+                    badgeRisiko = `<span class="badge bg-danger px-2 py-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>RISIKO TINGGI (${s.skor_risiko || '-'})</span>`;
+                } else if (s.tingkat_risiko === 'SEDANG') {
+                    badgeRisiko = `<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-exclamation-circle-fill me-1"></i>RISIKO SEDANG (${s.skor_risiko || '-'})</span>`;
+                } else {
+                    badgeRisiko = `<span class="badge bg-success px-2 py-1"><i class="bi bi-check-circle me-1"></i>AMAN (${s.skor_risiko || '-'})</span>`;
+                }
+
+                const polaBadges = (s.pola_terdeteksi || []).map(p => {
+                    let color = 'bg-secondary';
+                    if (p.toLowerCase().includes('senin')) color = 'bg-danger-subtle text-danger border border-danger-subtle';
+                    else if (p.toLowerCase().includes('penurunan')) color = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                    else if (p.toLowerCase().includes('alpa')) color = 'bg-danger text-white';
+                    else if (p.toLowerCase().includes('mapel')) color = 'bg-info-subtle text-info-emphasis border border-info-subtle';
+                    return `<span class="badge ${color} me-1 mb-1" style="font-size: 0.78rem;">${p}</span>`;
+                }).join('');
+
+                const narasiPendek = s.ringkasan_naratif ? (s.ringkasan_naratif.slice(0, 110) + '...') : '-';
+
+                return `
+                    <tr>
+                        <td class="text-center fw-bold text-muted">${idx + 1}</td>
+                        <td>
+                            <div class="fw-bold text-dark">${s.nama}</div>
+                            <small class="text-muted">NIS: ${s.nis || '-'}</small>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-bold fs-6 ${s.persentase_hadir < 75 ? 'text-danger' : 'text-success'}">${s.persentase_hadir}%</span>
+                                <small class="text-muted">Hadir</small>
+                            </div>
+                            <div class="small text-muted">
+                                Alpa: <strong class="text-danger">${s.total_alpa}x</strong> | Max Streak: <strong>${s.streak_alpa}x</strong>
+                            </div>
+                        </td>
+                        <td class="text-center">${badgeRisiko}</td>
+                        <td style="max-width: 280px;">
+                            <div class="mb-1">${polaBadges || '<span class="text-muted small fst-italic">Pola wajar</span>'}</div>
+                            <small class="text-muted d-block text-truncate" title="${s.ringkasan_naratif || ''}">${narasiPendek}</small>
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="bukaDetailPola(${s.siswa_id})">
+                                <i class="bi bi-eye-fill me-1"></i> Detail AI & Tindakan
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            content.innerHTML = `
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h6 class="fw-bold m-0 text-dark"><i class="bi bi-cpu-fill text-warning me-2"></i>Hasil Analisis Prediktif Presensi Siswa (${currentPolaData.kelas.nama})</h6>
+                            <small class="text-muted">Periode: ${currentPolaData.periode_minggu} Pekan Terakhir | Deteksi Anomali & Rekomendasi Guru BK / Wali Kelas</small>
+                        </div>
+                        <span class="badge bg-light text-dark border">Menampilkan ${siswaList.length} Siswa</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle m-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center" style="width: 50px;">No</th>
+                                    <th>Siswa</th>
+                                    <th>Kehadiran 4 Pekan</th>
+                                    <th class="text-center">Tingkat Risiko</th>
+                                    <th>Pola Tersembunyi (Gemini AI)</th>
+                                    <th class="text-center">Aksi Bimbingan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rows}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Buka modal rincian pola & rekomendasi BK / Wali Kelas
+         */
+        function bukaDetailPola(siswaId) {
+            if (!currentPolaData || !currentPolaData.siswa) return;
+            const siswa = currentPolaData.siswa.find(s => s.siswa_id === siswaId);
+            if (!siswa) return;
+
+            selectedSiswaPola = siswa;
+
+            document.getElementById('modal-pola-nama').textContent = siswa.nama;
+            document.getElementById('modal-pola-nis').textContent = siswa.nis || '-';
+            document.getElementById('modal-pola-kelas').textContent = currentPolaData.kelas.nama;
+            document.getElementById('modal-pola-persen').textContent = siswa.persentase_hadir + '%';
+            document.getElementById('modal-pola-alpa').textContent = siswa.total_alpa + ' Sesi';
+            document.getElementById('modal-pola-streak').textContent = siswa.streak_alpa + ' Sesi';
+
+            // Badge Risiko
+            const badgeEl = document.getElementById('modal-pola-badge-risiko');
+            if (siswa.tingkat_risiko === 'TINGGI') {
+                badgeEl.className = 'badge bg-danger';
+                badgeEl.textContent = `RISIKO TINGGI (Skor: ${siswa.skor_risiko || '-'})`;
+            } else if (siswa.tingkat_risiko === 'SEDANG') {
+                badgeEl.className = 'badge bg-warning text-dark';
+                badgeEl.textContent = `RISIKO SEDANG (Skor: ${siswa.skor_risiko || '-'})`;
+            } else {
+                badgeEl.className = 'badge bg-success';
+                badgeEl.textContent = `KONDISI AMAN (Skor: ${siswa.skor_risiko || '-'})`;
+            }
+
+            // Pola Badges
+            const badgesContainer = document.getElementById('modal-pola-list-badges');
+            badgesContainer.innerHTML = (siswa.pola_terdeteksi || []).map(p => {
+                return `<span class="badge bg-dark-subtle text-dark border px-3 py-2 fs-6"><i class="bi bi-tag-fill me-1 text-primary"></i>${p}</span>`;
+            }).join('') || '<span class="text-muted">Tidak ada pola anomali kritis.</span>';
+
+            // Naratif
+            document.getElementById('modal-pola-naratif').textContent = siswa.ringkasan_naratif || 'Analisis naratif tidak tersedia.';
+
+            // Rekomendasi BK
+            const bkList = document.getElementById('modal-pola-bk');
+            bkList.innerHTML = (siswa.rekomendasi_bk || []).map(r => `<li class="mb-2">${r}</li>`).join('') || '<li>Tidak ada rekomendasi khusus.</li>';
+
+            // Rekomendasi Wali Kelas
+            const waliList = document.getElementById('modal-pola-wali');
+            waliList.innerHTML = (siswa.rekomendasi_wali_kelas || []).map(r => `<li class="mb-2">${r}</li>`).join('') || '<li>Tidak ada rekomendasi khusus.</li>';
+
+            // WhatsApp Draft
+            document.getElementById('modal-pola-hp').value = siswa.no_hp_ortu || '';
+            document.getElementById('modal-pola-draft-wa').value = siswa.draft_pesan_ortu || '';
+
+            const modal = new bootstrap.Modal(document.getElementById('modalDetailPola'));
+            modal.show();
+        }
+
+        /**
+         * Kirim draft WhatsApp rekomendasi AI ke orang tua
+         */
+        async function kirimWaPola() {
+            if (!selectedSiswaPola) return;
+
+            const hp = document.getElementById('modal-pola-hp').value.trim();
+            const pesan = document.getElementById('modal-pola-draft-wa').value.trim();
+
+            if (!hp) {
+                alert('Silakan masukkan nomor WhatsApp tujuan.');
+                return;
+            }
+            if (!pesan) {
+                alert('Pesan WhatsApp tidak boleh kosong.');
+                return;
+            }
+
+            const btn = document.getElementById('btn-kirim-wa-pola');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...`;
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/rekap/pola-absen/kirim-wa', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: JSON.stringify({
+                        siswa_id: selectedSiswaPola.siswa_id,
+                        no_hp_ortu: hp,
+                        pesan: pesan
+                    })
+                });
+
+                const result = await res.json();
+                if (result.success) {
+                    showNotification(result.message || 'Pesan berhasil dimasukkan ke antrean WhatsApp.');
+                    bootstrap.Modal.getInstance(document.getElementById('modalDetailPola')).hide();
+                } else {
+                    alert('Gagal mengirim WhatsApp: ' + result.error);
+                }
+            } catch (err) {
+                alert('Terjadi kesalahan: ' + err.message);
+            } finally {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
         }
 
         async function loadRekap() {

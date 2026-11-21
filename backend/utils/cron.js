@@ -63,19 +63,32 @@ cron.schedule('0 14 * * *', async () => {
             let adaPeringatanDini = false;
             let infoTambahan = "";
 
-            // Cek 3x alpa berturut-turut untuk list mapel hari ini
-            for (const r of data.rekapan) {
-                if (r.status === 'alpa') {
-                    const riwayat = await Absensi.findAll({
-                        where: { siswa_id: data.siswa.id, status: 'tanpa_ket' },
-                        include: [{ model: Jurnal, where: { mata_pelajaran: r.mapel } }],
-                        order: [['createdAt', 'DESC']],
-                        limit: 3
-                    });
+            // Deteksi Pola & Peringatan Dini AI (4 Pekan Terakhir + Rule Alpa Berturut-turut)
+            try {
+                const { getStudentAttendanceData, detectHeuristicPatterns } = require('./attendancePatternAI');
+                const dataPola = await getStudentAttendanceData(data.siswa.id, 4);
+                const heuristik = detectHeuristicPatterns(dataPola.stats);
 
-                    if (riwayat.length === 3) {
-                        adaPeringatanDini = true;
-                        infoTambahan += `\n[PENTING] Siswa ini terdeteksi ALPA 3 KALI BERTURUT-TURUT pada mapel ${r.mapel}. `;
+                if (heuristik.patterns.length > 0) {
+                    adaPeringatanDini = true;
+                    const daftarPola = heuristik.patterns.map(p => `• ${p.nama}: ${p.keterangan}`).join('\n');
+                    infoTambahan += `\n[PERINGATAN DINI AI - SISWA BERISIKO (${heuristik.riskLevel})]:\n${daftarPola}\n`;
+                }
+            } catch (errPola) {
+                // Fallback cek 3x alpa tradisional jika analisis 4 pekan terkendala
+                for (const r of data.rekapan) {
+                    if (r.status === 'alpa') {
+                        const riwayat = await Absensi.findAll({
+                            where: { siswa_id: data.siswa.id, status: 'tanpa_ket' },
+                            include: [{ model: Jurnal, where: { mata_pelajaran: r.mapel } }],
+                            order: [['createdAt', 'DESC']],
+                            limit: 3
+                        });
+
+                        if (riwayat.length === 3) {
+                            adaPeringatanDini = true;
+                            infoTambahan += `\n[PENTING] Siswa ini terdeteksi ALPA 3 KALI BERTURUT-TURUT pada mapel ${r.mapel}. `;
+                        }
                     }
                 }
             }

@@ -342,24 +342,39 @@ router.post('/notifikasi/trigger', authMiddleware, adminOnly, async (req, res) =
     const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' });
 
     let dikirim = 0;
+    const { getStudentAttendanceData, detectHeuristicPatterns } = require('../utils/attendancePatternAI');
+
     for (const sId in absensiPerSiswa) {
       const data = absensiPerSiswa[sId];
       if (!data.siswa.no_hp_ortu) continue;
+
+      let infoTambahan = '';
+      try {
+        const histData = await getStudentAttendanceData(data.siswa.id, 4);
+        const heuristik = detectHeuristicPatterns(histData.stats);
+        if (heuristik.patterns.length > 0) {
+          const listPola = heuristik.patterns.map(p => `• ${p.nama}: ${p.keterangan}`).join('\n');
+          infoTambahan = `\n[PERINGATAN DINI AI - POLA KETIDAKHADIRAN TERDETEKSI (${heuristik.riskLevel})]:\n${listPola}\n(Sampaikan hal ini sebagai atensi penting bagi orang tua secara santun namun tegas)`;
+        }
+      } catch (errPola) {
+        console.warn('Gagal analisis pola siswa ID:', data.siswa.id, errPola.message);
+      }
 
       const listMasalah = data.rekapan.map(r => `- Mapel ${r.mapel}: ${r.status.toUpperCase()}`).join('\n');
       let pesan = '';
       try {
         if (!process.env.GEMINI_API_KEY) throw new Error('No Key');
-        const prompt = `Kamu adalah Asisten AI Sekolah.
+        const prompt = `Kamu adalah Asisten AI Bimbingan Konseling Sekolah.
 Tugasmu merangkum ketidakhadiran harian siswa dan mengirim laporan ke orang tuanya via WhatsApp.
 Data Siswa: ${data.siswa.nama}
 Tanggal: ${tanggalStr}
 Rincian Absen Hari Ini:
 ${listMasalah}
+${infoTambahan}
 
 Instruksi Khusus (SANGAT PENTING):
 1. Awali kalimat TEPAT dengan: "Selamat ${waktu.toLowerCase()} Bapak/Ibu, berikut adalah rekap absensi harian ananda ${data.siswa.nama} pada hari ini..."
-2. Buatlah laporan singkat (maks 2-3 paragraf), gunakan bahasa natural layaknya chat WA.
+2. Buatlah laporan singkat (maks 2-3 paragraf), gunakan bahasa natural layaknya chat WA. Sampaikan temuan pola jika ada dengan ramah dan solutif.
 3. Jangan gunakan format markdown yang aneh-aneh (hindari bintang * di awal list).`;
         const result = await model.generateContent(prompt);
         pesan = result.response.text().trim();

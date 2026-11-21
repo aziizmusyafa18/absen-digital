@@ -1199,4 +1199,90 @@ router.post('/peringatan-dini/bulanan', authMiddleware, adminOnly, async (req, r
     }
 });
 
+// =========================================================================
+// FITUR BARU: Deteksi Pola & Peringatan Dini Siswa Berisiko (AI BK & Wali)
+// =========================================================================
+
+const {
+    getStudentAttendanceData,
+    analyzeAttendanceWithGemini,
+    analyzeClassAttendancePatterns
+} = require('../utils/attendancePatternAI');
+
+/**
+ * GET: Analisis Pola Absensi Individual Siswa (4 Minggu Terakhir via Gemini AI)
+ * Untuk Guru BK / Wali Kelas / Admin
+ */
+router.get('/pola-absen/analisis-siswa/:siswa_id', authMiddleware, async (req, res) => {
+    try {
+        const { siswa_id } = req.params;
+        const weeks = parseInt(req.query.weeks) || 4;
+
+        const studentData = await getStudentAttendanceData(siswa_id, weeks);
+        const result = await analyzeAttendanceWithGemini(studentData);
+
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        console.error('[API Pola Absen Siswa] Error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * GET: Analisis Pola Absensi Satu Kelas (Peringatan Dini Siswa Berisiko Kolektif)
+ * Mengidentifikasi siswa risiko TINGGI/SEDANG yang memerlukan intervensi BK / Wali Kelas
+ */
+router.get('/pola-absen/analisis-kelas/:kelas_id', authMiddleware, async (req, res) => {
+    try {
+        const { kelas_id } = req.params;
+        const weeks = parseInt(req.query.weeks) || 4;
+
+        const result = await analyzeClassAttendancePatterns(kelas_id, weeks);
+
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        console.error('[API Pola Absen Kelas] Error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * POST: Kirim Pesan Rekomendasi/Peringatan AI ke WhatsApp Orang Tua Siswa Berisiko
+ */
+router.post('/pola-absen/kirim-wa', authMiddleware, async (req, res) => {
+    try {
+        const { siswa_id, pesan, no_hp_ortu } = req.body;
+        if (!pesan) {
+            return res.status(400).json({ success: false, error: 'Pesan tidak boleh kosong.' });
+        }
+
+        const dataSiswa = await Siswa.findByPk(siswa_id);
+        if (!dataSiswa) {
+            return res.status(404).json({ success: false, error: 'Data siswa tidak ditemukan.' });
+        }
+
+        const targetPhone = no_hp_ortu || dataSiswa.no_hp_ortu;
+        if (!targetPhone) {
+            return res.status(400).json({ success: false, error: 'Nomor WhatsApp orang tua belum terdaftar.' });
+        }
+
+        const { sendWhatsAppMessage } = require('../utils/whatsapp');
+        sendWhatsAppMessage(targetPhone, pesan, dataSiswa.id);
+
+        res.json({
+            success: true,
+            message: `Pesan peringatan AI untuk ${dataSiswa.nama} berhasil dimasukkan ke antrean pengiriman WhatsApp.`
+        });
+    } catch (error) {
+        console.error('[API Kirim WA Peringatan Pola] Error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
 module.exports = router;

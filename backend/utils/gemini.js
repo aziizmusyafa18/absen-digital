@@ -1,4 +1,10 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
+const {
+    getStudentAttendanceData,
+    detectHeuristicPatterns,
+    analyzeAttendanceWithGemini,
+    analyzeClassAttendancePatterns
+} = require('./attendancePatternAI');
 
 async function generateGeminiContent(prompt) {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -7,7 +13,7 @@ async function generateGeminiContent(prompt) {
     }
     const genAI = new GoogleGenerativeAI(apiKey);
     const preferredModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const modelsToTry = [preferredModel, 'gemini-flash-lite-latest', 'gemini-3.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
+    const modelsToTry = [preferredModel, 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-1.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
 
     let lastError;
     for (const modelName of modelsToTry) {
@@ -24,30 +30,46 @@ async function generateGeminiContent(prompt) {
 }
 
 /**
- * Generate pesan peringatan untuk 3x Alpa berturut-turut
+ * Generate pesan peringatan AI untuk 3x Alpa berturut-turut yang diperkaya dengan AI-Driven Pattern Insight
+ * @param {string} namaSiswa 
+ * @param {string} mapel 
+ * @param {number|null} siswaId - (Opsional) jika disertakan, sistem akan mengekstrak pola 4 minggu terakhir
  */
-async function generateWarningTigaAlpa(namaSiswa, mapel) {
+async function generateWarningTigaAlpa(namaSiswa, mapel, siswaId = null) {
     try {
-        // Dapatkan waktu saat ini untuk membantu AI
         const jam = new Date().getHours();
         let waktu = 'Pagi';
         if (jam >= 11 && jam < 15) waktu = 'Siang';
         else if (jam >= 15 && jam < 18) waktu = 'Sore';
         else if (jam >= 18) waktu = 'Malam';
 
-        const prompt = `Kamu adalah Asisten AI Bimbingan Konseling Sekolah.
-Tugasmu adalah membuat pesan WhatsApp peringatan yang sopan, profesional, namun tegas untuk orang tua siswa.
+        let polaTeks = '';
+        if (siswaId) {
+            try {
+                const histData = await getStudentAttendanceData(siswaId, 4);
+                const heuristic = detectHeuristicPatterns(histData.stats);
+                if (heuristic.patterns.length > 0) {
+                    polaTeks = `\nTemuan Pola Tambahan (AI Insight):\n` +
+                        heuristic.patterns.map(p => `- ${p.nama}: ${p.keterangan}`).join('\n');
+                }
+            } catch (histErr) {
+                console.warn('[Gemini] Tidak dapat memuat riwayat 4 minggu:', histErr.message);
+            }
+        }
+
+        const prompt = `Kamu adalah Asisten AI Bimbingan Konseling Sekolah (BK).
+Tugasmu adalah membuat pesan WhatsApp peringatan yang sopan, profesional, solutif, namun tegas untuk orang tua siswa.
 Data siswa:
 - Nama: ${namaSiswa}
-- Masalah: Tidak hadir (Alpa) 3 kali berturut-turut pada mata pelajaran ${mapel}.
+- Masalah Utama: Tidak hadir (Alpa) 3 kali berturut-turut pada mata pelajaran ${mapel}.${polaTeks ? `\n${polaTeks}` : ''}
 
 Instruksi Khusus (SANGAT PENTING):
 1. Waktu saat ini adalah ${waktu}. Awali pesan TEPAT dengan format kalimat ini (tanpa tanda kutip):
 "Selamat ${waktu.toLowerCase()} Bapak/Ibu, saat ini sistem kami mendeteksi..."
-2. Lanjutkan kalimat tersebut dengan menjelaskan masalah ketidakhadiran berulang ini secara halus namun tegas.
-3. Sampaikan mohon kerja sama orang tua untuk menindaklanjuti.
-4. Jangan gunakan format markdown berlebihan selain format *tebal* atau _italic_ khas whatsapp.`;
-        
+2. Lanjutkan kalimat tersebut dengan menjelaskan masalah alpa berulang ini secara profesional.${polaTeks ? ' Singgung pula pola terdeteksi (seperti kecenderungan absen hari tertentu atau penurunan kehadiran) secara halus dan objektif.' : ''}
+3. Sampaikan permohonan kerja sama orang tua untuk segera mengonfirmasi dan menjalin komunikasi dengan Guru BK atau Wali Kelas demi masa depan akademik siswa.
+4. Jangan gunakan format markdown rumit selain format *tebal* atau _italic_ khas WhatsApp.`;
+
         const resultText = await generateGeminiContent(prompt);
         return resultText;
     } catch (error) {
@@ -90,6 +112,11 @@ Instruksi Khusus (SANGAT PENTING):
 }
 
 module.exports = {
+    generateGeminiContent,
     generateWarningTigaAlpa,
-    generateWarningKehadiran
+    generateWarningKehadiran,
+    getStudentAttendanceData,
+    detectHeuristicPatterns,
+    analyzeAttendanceWithGemini,
+    analyzeClassAttendancePatterns
 };
