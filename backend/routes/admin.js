@@ -1,7 +1,7 @@
 const express = require('express');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const { Jurnal, Absensi, Siswa, Kelas, Guru, OrangTua, sequelize } = require('../models');
-const { getWaStatus } = require('../utils/whatsapp');
+const { getWaStatus, logoutWa, refreshQr } = require('../utils/whatsapp');
 const { Op } = require('sequelize');
 const router = express.Router();
 
@@ -83,6 +83,26 @@ router.get('/whatsapp/status', authMiddleware, adminOnly, async (req, res) => {
     res.json(status);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// POST: Logout WhatsApp (hapus session, paksa scan ulang QR)
+router.post('/whatsapp/logout', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    await logoutWa();
+    res.json({ success: true, message: 'WhatsApp Gateway logout. Silakan scan QR code ulang.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST: Refresh / Inisialisasi ulang WhatsApp QR
+router.post('/whatsapp/refresh', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    await refreshQr();
+    res.json({ success: true, message: 'WhatsApp Gateway diinisialisasi ulang. Cek status QR.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 

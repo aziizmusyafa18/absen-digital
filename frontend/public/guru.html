@@ -8,7 +8,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="css/style.css?v=1.2" rel="stylesheet">
+    <link href="css/style.css?v=1.5" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
     <style>
         .nav-tabs-modern { border: none; gap: 0.5rem; margin-bottom: 1.5rem; background: var(--bg-alt); padding: 0.4rem; border-radius: var(--radius-lg); flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -78,8 +78,8 @@
                     <img src="img/logo.png" alt="Logo" style="width: 100%; height: 100%; object-fit: contain;">
                 </div>
                 <div class="page-info">
-                    <h5 class="fw-bold m-0">ADINDA - Panel Guru</h5>
-                    <p id="current-date" class="small text-muted">Memuat...</p>
+                    <h5 class="fw-bold m-0 guru-top-title">ADINDA - Panel Guru</h5>
+                    <p id="current-date" class="small text-muted guru-top-subtitle">Memuat...</p>
                 </div>
             </div>
             <div class="user-profile d-flex align-items-center gap-3">
@@ -87,7 +87,7 @@
                     <div class="fw-bold" id="user-name">Guru</div>
                     <small class="text-muted" id="user-role">Pengajar</small>
                 </div>
-                <div id="user-avatar-container" class="stat-icon primary m-0" style="width:40px;height:40px;font-size:1rem;font-weight:700; cursor: pointer; overflow: hidden;" data-bs-toggle="modal" data-bs-target="#accountModal" title="Akun saya">
+                <div id="user-avatar-container" class="stat-icon primary m-0" style="width:44px;height:44px;font-size:1.1rem;font-weight:800; cursor: pointer; overflow: hidden;" data-bs-toggle="modal" data-bs-target="#accountModal" title="Akun saya">
                     <span id="user-avatar-initial">G</span>
                     <img id="user-avatar-img" src="" alt="Profile" class="d-none" style="width: 100%; height: 100%; object-fit: cover;">
                 </div>
@@ -95,26 +95,28 @@
         </header>
 
         <!-- Main Content -->
-        <div class="container-fluid p-3 p-md-4" style="max-width: 1000px; margin: 0 auto;">
+        <div class="guru-container page-scrollable p-3 p-md-4">
             <!-- Tab Navigation -->
             <ul class="nav nav-tabs nav-tabs-modern" id="mainTabs" role="tablist">
                 <li class="nav-item flex-grow-1 text-center">
-                    <button class="nav-link active w-100" id="absen-tab" data-bs-toggle="tab" data-bs-target="#absen-panel"><i class="bi bi-pencil-square me-2"></i>Absensi & Jurnal</button>
+                    <button class="nav-link active w-100" id="absen-tab" data-bs-toggle="tab" data-bs-target="#absen-panel"><i class="bi bi-pencil-square me-2"></i><span class="d-none d-sm-inline">Absensi &amp; Jurnal</span><span class="d-sm-none">Absensi</span></button>
                 </li>
                 <li class="nav-item flex-grow-1 text-center">
-                    <button class="nav-link w-100" id="nilai-tab" data-bs-toggle="tab" data-bs-target="#nilai-panel"><i class="bi bi-journal-check me-2"></i>Input Nilai</button>
+                    <button class="nav-link w-100" id="nilai-tab" data-bs-toggle="tab" data-bs-target="#nilai-panel"><i class="bi bi-journal-check me-2"></i><span class="d-none d-sm-inline">Input Nilai</span><span class="d-sm-none">Nilai</span></button>
                 </li>
                 <li class="nav-item flex-grow-1 text-center">
-                    <button class="nav-link w-100" id="pola-tab" data-bs-toggle="tab" data-bs-target="#pola-panel"><i class="bi bi-shield-exclamation me-2 text-warning"></i>Siswa Berisiko (AI BK/Wali)</button>
+                    <button class="nav-link w-100" id="pola-tab" data-bs-toggle="tab" data-bs-target="#pola-panel"><i class="bi bi-shield-exclamation me-2 text-warning"></i><span class="d-none d-sm-inline">Siswa Berisiko AI</span><span class="d-sm-none">Berisiko</span></button>
                 </li>
             </ul>
 
             <div class="tab-content">
                 <!-- Absensi Panel -->
                 <div class="tab-pane fade show active" id="absen-panel">
-                    <div class="card mb-3">
-                        <div class="mb-3">
-                            <label class="form-label">Pilih Kelas</label>
+                    <div class="card mb-3 border-0 shadow-sm">
+                        <div class="card-header bg-transparent border-0 pb-0">
+                            <label class="form-label fw-semibold small text-muted">Pilih Kelas Mengajar</label>
+                        </div>
+                        <div class="card-body pt-0">
                             <select class="form-select" id="kelas-select-absen" onchange="loadSiswaForAbsen()">
                                 <option value="">-- Pilih Kelas Mengajar --</option>
                             </select>
@@ -123,11 +125,12 @@
 
                     <div id="absen-section" class="d-none">
                         <!-- Jurnal Form -->
-                        <div class="card mb-3">
-                            <div class="card-header border-0 bg-transparent px-0 pb-3">
+                        <div class="card mb-3 border-0 shadow-sm">
+                            <div class="card-header bg-transparent border-0 pb-0">
                                 <h6 class="fw-bold m-0 text-primary"><i class="bi bi-journal-text me-2"></i>Detail Jurnal Pembelajaran</h6>
                             </div>
-                            <div class="row g-3">
+                            <div class="card-body pt-0">
+                                <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Mata Pelajaran</label>
                                     <input type="text" class="form-control" id="mata-pelajaran" placeholder="Contoh: Pemrograman Dasar">
@@ -145,19 +148,21 @@
                                     <input type="time" class="form-control" id="jam-selesai" required>
                                 </div>
                                 <div class="col-12">
-                                    <div id="jam-wajib-info" class="alert alert-info py-2 mb-0 small">
+                                    <div id="jam-wajib-info" class="alert alert-info py-2 mb-0 small border-0 shadow-sm">
                                         Memuat pengaturan jam wajib masuk...
                                     </div>
                                 </div>
                             </div>
                         </div>
+                    </div>
 
                         <!-- Camera Section -->
-                        <div class="card mb-3">
-                            <div class="card-header border-0 bg-transparent px-0 pb-3">
+                        <div class="card mb-3 border-0 shadow-sm">
+                            <div class="card-header bg-transparent border-0 pb-0">
                                 <h6 class="fw-bold m-0 text-primary"><i class="bi bi-camera me-2"></i>Foto Kegiatan</h6>
                             </div>
-                            <div class="camera-box mb-3" id="camera-container">
+                            <div class="card-body pt-0">
+                                <div class="camera-box mb-3" id="camera-container">
                                 <video id="camera-feed" playsinline class="d-none"></video>
                                 <img id="photo-preview" class="d-none">
                                 <div id="camera-placeholder" class="text-center">
@@ -172,26 +177,30 @@
                             </div>
                             <canvas id="camera-canvas" class="d-none"></canvas>
                         </div>
+                    </div>
 
                         <!-- Siswa List -->
-                        <div class="card mb-3">
-                            <div class="card-header border-0 bg-transparent px-0 pb-3">
+                        <div class="card mb-3 border-0 shadow-sm">
+                            <div class="card-header bg-transparent border-0 pb-0">
                                 <h6 class="fw-bold m-0 text-primary"><i class="bi bi-people me-2"></i>Daftar Kehadiran Siswa</h6>
                             </div>
-                            <div id="siswa-list-absen"></div>
-                            <button id="submit-absen-btn" class="btn btn-primary w-100 py-3 mt-4 fs-6" onclick="submitAbsen()" disabled>
-                                <i class="bi bi-send-check me-2"></i>Kirim Absensi & Jurnal
-                            </button>
+                            <div class="card-body pt-0">
+                                <div id="siswa-list-absen"></div>
+                                <button id="submit-absen-btn" class="btn btn-primary w-100 py-3 mt-4 fs-6" onclick="submitAbsen()" disabled>
+                                    <i class="bi bi-send-check me-2"></i>Kirim Absensi & Jurnal
+                                </button>
+                            </div>
                         </div>
                     </div>
 
                     <!-- Riwayat -->
-                    <div class="card">
-                        <div class="card-header border-0 bg-transparent px-0 pb-3 d-flex justify-content-between align-items-center">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-transparent border-0 pb-0 d-flex justify-content-between align-items-center">
                             <h6 class="fw-bold m-0 text-muted"><i class="bi bi-history me-2"></i>Riwayat Absensi Terkini</h6>
                             <button class="btn btn-outline btn-sm" onclick="loadRiwayatAbsen()"><i class="bi bi-arrow-clockwise"></i></button>
                         </div>
-                        <div class="table-responsive">
+                        <div class="card-body pt-0">
+                            <div class="table-responsive">
                             <table class="table-custom">
                                 <thead>
                                     <tr>
@@ -208,11 +217,16 @@
                         </div>
                     </div>
                 </div>
+            </div>
 
                 <!-- Nilai Panel -->
                 <div class="tab-pane fade" id="nilai-panel">
-                    <div class="card mb-3">
-                        <div class="row g-3">
+                    <div class="card mb-3 border-0 shadow-sm">
+                        <div class="card-header bg-transparent border-0 pb-0">
+                            <h6 class="fw-bold m-0 text-primary"><i class="bi bi-journal-check me-2"></i>Input Nilai Siswa</h6>
+                        </div>
+                        <div class="card-body pt-0">
+                            <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Pilih Kelas</label>
                                 <select class="form-select" id="kelas-select-nilai" onchange="loadSiswaForNilai()">
@@ -229,104 +243,118 @@
                             </div>
                         </div>
                     </div>
-
-                    <div id="nilai-section" class="d-none">
-                        <div class="card mb-3">
-                            <div class="table-responsive">
-                                <table class="table-custom">
-                                    <thead><tr><th>Nama Siswa</th><th style="width: 120px;">Nilai</th></tr></thead>
-                                    <tbody id="siswa-list-nilai"></tbody>
-                                </table>
-                            </div>
-                            <button class="btn btn-primary w-100 py-3 mt-4" onclick="submitNilai()">
-                                <i class="bi bi-cloud-upload me-2"></i>Simpan Nilai Siswa
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-header border-0 bg-transparent px-0 pb-3">
-                            <h6 class="fw-bold m-0 text-muted"><i class="bi bi-file-earmark-excel me-2"></i>Export Rekap Nilai</h6>
-                        </div>
-                        <div class="row g-2 align-items-end">
-                            <div class="col-md-3"><label class="small text-muted mb-1">Kelas</label><select id="export-kelas" class="form-select form-select-sm" onchange="updateMapelOptions()"></select></div>
-                            <div class="col-md-3"><label class="small text-muted mb-1">Bulan</label><input type="month" id="export-bulan" class="form-control form-control-sm" onchange="updateMapelOptions()"></div>
-                            <div class="col-md-4"><label class="small text-muted mb-1">Mapel</label><select id="export-mapel" class="form-select form-select-sm"></select></div>
-                            <div class="col-md-2"><button class="btn btn-success btn-sm w-100" onclick="exportNilai()"><i class="bi bi-download"></i></button></div>
-                        </div>
-                    </div>
                 </div>
 
-                <!-- Deteksi Pola Siswa Berisiko (AI BK & Wali Kelas) -->
-                <div class="tab-pane fade" id="pola-panel">
-                    <div class="card mb-3">
-                        <div class="row g-2 align-items-end">
-                            <div class="col-md-4">
-                                <label class="form-label fw-semibold small mb-1"><i class="bi bi-door-open me-1 text-primary"></i>Pilih Kelas</label>
-                                <select class="form-select form-select-sm" id="kelas-select-pola-guru">
-                                    <option value="">-- Pilih Kelas --</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-semibold small mb-1"><i class="bi bi-calendar-range me-1 text-primary"></i>Rentang Analisis AI</label>
-                                <select class="form-select form-select-sm" id="filter-weeks-guru">
-                                    <option value="4" selected>4 Minggu Terakhir (Standar)</option>
-                                    <option value="2">2 Minggu Terakhir</option>
-                                    <option value="6">6 Minggu Terakhir</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-semibold small mb-1"><i class="bi bi-funnel me-1 text-primary"></i>Kategori Siswa</label>
-                                <select class="form-select form-select-sm" id="filter-risiko-guru" onchange="filterPolaGuruTabel()">
-                                    <option value="BERISIKO" selected>Hanya Siswa Berisiko (Tinggi & Sedang)</option>
-                                    <option value="ALL">Semua Siswa di Kelas</option>
-                                    <option value="TINGGI">Risiko Tinggi Saja</option>
-                                    <option value="SEDANG">Risiko Sedang Saja</option>
-                                    <option value="AMAN">Kondisi Aman</option>
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <button class="btn btn-warning btn-sm w-100 fw-bold text-dark" id="btn-analisis-guru" onclick="loadAnalisisPolaGuru()">
-                                    <i class="bi bi-cpu-fill me-1"></i> Analisis AI
+                    <div id="nilai-section" class="d-none">
+                        <div class="card mb-3 border-0 shadow-sm">
+                            <div class="card-body pt-0">
+                                <div class="table-responsive">
+                                    <table class="table-custom">
+                                        <thead><tr><th>Nama Siswa</th><th style="width: 120px;">Nilai</th></tr></thead>
+                                        <tbody id="siswa-list-nilai"></tbody>
+                                    </table>
+                                </div>
+                                <button class="btn btn-primary w-100 py-3 mt-4" onclick="submitNilai()">
+                                    <i class="bi bi-cloud-upload me-2"></i>Simpan Nilai Siswa
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Stats Pola Guru -->
-                    <div class="row g-2 mb-3 d-none" id="stats-grid-pola-guru">
-                        <div class="col-6 col-md-3">
-                            <div class="card p-2 text-center border-0 shadow-sm">
-                                <small class="text-muted">Total Siswa</small>
-                                <h4 class="fw-bold m-0 text-primary" id="stat-guru-pola-total">0</h4>
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-transparent border-0 pb-0">
+                            <h6 class="fw-bold m-0 text-muted"><i class="bi bi-file-earmark-excel me-2"></i>Export Rekap Nilai</h6>
+                        </div>
+                        <div class="card-body pt-0">
+                            <div class="row g-2 align-items-end export-row">
+                            <div class="col-md-3"><label class="small text-muted mb-1">Kelas</label><select id="export-kelas" class="form-select form-select-sm" onchange="updateMapelOptions()"></select></div>
+                            <div class="col-md-3"><label class="small text-muted mb-1">Bulan</label><input type="month" id="export-bulan" class="form-control form-control-sm" onchange="updateMapelOptions()"></div>
+                            <div class="col-md-4"><label class="small text-muted mb-1">Mapel</label><select id="export-mapel" class="form-select form-select-sm"></select></div>
+                            <div class="col-md-2"><button class="btn btn-success w-100" onclick="exportNilai()"><i class="bi bi-download"></i> Unduh</button></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+                <!-- Deteksi Pola Siswa Berisiko (AI BK & Wali Kelas) -->
+                <div class="tab-pane fade" id="pola-panel">
+                    <section class="guru-panel">
+                        <div class="guru-panel-head">
+                            <div class="guru-panel-icon"><i class="bi bi-shield-exclamation"></i></div>
+                            <div>
+                                <h6>Analisis Siswa Berisiko</h6>
+                                <p>Pindai pola ketidakhadiran, lalu siapkan tindak lanjut untuk guru BK dan wali kelas.</p>
                             </div>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="card p-2 text-center border-0 shadow-sm" style="border-left: 3px solid #dc3545 !important;">
-                                <small class="text-danger">Risiko Tinggi</small>
-                                <h4 class="fw-bold m-0 text-danger" id="stat-guru-pola-tinggi">0</h4>
+                        <div class="risk-toolbar">
+                            <div class="risk-field">
+                                <label for="kelas-select-pola-guru"><i class="bi bi-door-open"></i>Kelas</label>
+                                <select class="form-select" id="kelas-select-pola-guru">
+                                    <option value="">Pilih kelas mengajar</option>
+                                </select>
+                            </div>
+                            <div class="risk-field">
+                                <label for="filter-weeks-guru"><i class="bi bi-calendar-range"></i>Rentang</label>
+                                <select class="form-select" id="filter-weeks-guru">
+                                    <option value="4" selected>4 minggu terakhir</option>
+                                    <option value="2">2 minggu terakhir</option>
+                                    <option value="6">6 minggu terakhir</option>
+                                </select>
+                            </div>
+                            <div class="risk-field">
+                                <label for="filter-risiko-guru"><i class="bi bi-funnel"></i>Kategori</label>
+                                <select class="form-select" id="filter-risiko-guru" onchange="filterPolaGuruTabel()">
+                                    <option value="BERISIKO" selected>Berisiko (tinggi & sedang)</option>
+                                    <option value="ALL">Semua siswa</option>
+                                    <option value="TINGGI">Risiko tinggi</option>
+                                    <option value="SEDANG">Risiko sedang</option>
+                                    <option value="AMAN">Kondisi aman</option>
+                                </select>
+                            </div>
+                            <div class="risk-filter-action">
+                                <button class="btn btn-primary" id="btn-analisis-guru" onclick="loadAnalisisPolaGuru()">
+                                    <i class="bi bi-cpu-fill"></i> Analisis AI
+                                </button>
                             </div>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="card p-2 text-center border-0 shadow-sm" style="border-left: 3px solid #ffc107 !important;">
-                                <small class="text-warning-emphasis">Risiko Sedang</small>
-                                <h4 class="fw-bold m-0 text-warning" id="stat-guru-pola-sedang">0</h4>
+                    </section>
+
+                    <div class="risk-stats d-none" id="stats-grid-pola-guru">
+                        <div class="risk-stat">
+                            <span class="risk-stat-icon primary"><i class="bi bi-people-fill"></i></span>
+                            <div>
+                                <strong id="stat-guru-pola-total">0</strong>
+                                <em>Total siswa</em>
                             </div>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="card p-2 text-center border-0 shadow-sm" style="border-left: 3px solid #198754 !important;">
-                                <small class="text-success">Kondisi Aman</small>
-                                <h4 class="fw-bold m-0 text-success" id="stat-guru-pola-aman">0</h4>
+                        <div class="risk-stat">
+                            <span class="risk-stat-icon danger"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                            <div>
+                                <strong id="stat-guru-pola-tinggi">0</strong>
+                                <em>Risiko tinggi</em>
+                            </div>
+                        </div>
+                        <div class="risk-stat">
+                            <span class="risk-stat-icon warning"><i class="bi bi-exclamation-circle-fill"></i></span>
+                            <div>
+                                <strong id="stat-guru-pola-sedang">0</strong>
+                                <em>Risiko sedang</em>
+                            </div>
+                        </div>
+                        <div class="risk-stat">
+                            <span class="risk-stat-icon success"><i class="bi bi-check-circle-fill"></i></span>
+                            <div>
+                                <strong id="stat-guru-pola-aman">0</strong>
+                                <em>Kondisi aman</em>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Content Hasil Pola Guru -->
                     <div id="guru-pola-content">
-                        <div class="text-center p-4 bg-white rounded-3 shadow-sm text-muted">
-                            <i class="bi bi-shield-check fs-1 text-primary mb-2"></i>
-                            <h6 class="fw-bold text-dark">Deteksi Pola & Peringatan Dini Siswa Berisiko (AI BK/Wali)</h6>
-                            <p class="small text-muted m-0">Pilih kelas di atas dan klik <strong>Analisis AI</strong> untuk memindai pola absensi 4 pekan terakhir.</p>
+                        <div class="risk-state">
+                            <div class="risk-state-icon"><i class="bi bi-shield-check"></i></div>
+                            <h6>Belum ada hasil analisis</h6>
+                            <p>Pilih kelas, lalu jalankan Analisis AI untuk memindai pola absensi beberapa pekan terakhir.</p>
                         </div>
                     </div>
                 </div>
@@ -402,22 +430,22 @@
                 </div>
                 <div class="modal-body p-4">
                     <!-- Metrics Bar -->
-                    <div class="row g-2 mb-3 text-center">
+                    <div class="row g-2 mb-3 text-center risk-modal-metrics">
                         <div class="col-4">
                             <div class="p-2 border rounded bg-light">
-                                <small class="text-muted d-block">Kehadiran 4 Pekan</small>
+                                <small class="text-muted d-block">Kehadiran</small>
                                 <span class="fw-bold fs-5 text-primary" id="modal-guru-pola-persen">0%</span>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="p-2 border rounded bg-light">
-                                <small class="text-muted d-block">Total Alpa</small>
+                                <small class="text-muted d-block">Total alpa</small>
                                 <span class="fw-bold fs-5 text-danger" id="modal-guru-pola-alpa">0 Sesi</span>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="p-2 border rounded bg-light">
-                                <small class="text-muted d-block">Streak Alpa Maksimal</small>
+                                <small class="text-muted d-block">Alpa beruntun</small>
                                 <span class="fw-bold fs-5 text-warning" id="modal-guru-pola-streak">0 Sesi</span>
                             </div>
                         </div>
@@ -470,11 +498,11 @@
                     </div>
 
                     <!-- WhatsApp Action Box -->
-                    <div class="p-3 border rounded-3 bg-light">
-                        <h6 class="fw-bold text-success mb-2 d-flex align-items-center justify-content-between">
-                            <span><i class="bi bi-whatsapp me-2"></i>Kirim Dialog / Peringatan Dini ke Orang Tua</span>
-                            <span class="badge bg-success-subtle text-success border border-success-subtle">WhatsApp Gateway</span>
-                        </h6>
+                    <div class="p-3 border rounded-3 bg-light risk-wa-box">
+                        <div class="risk-wa-head">
+                            <h6 class="fw-bold text-success"><i class="bi bi-whatsapp me-2"></i>Peringatan dini ke orang tua</h6>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">WhatsApp</span>
+                        </div>
                         <div class="mb-2">
                             <label class="form-label small text-muted mb-1">Nomor WhatsApp Orang Tua:</label>
                             <input type="text" id="modal-guru-pola-hp" class="form-control form-control-sm" placeholder="Contoh: 081234567890">
@@ -483,9 +511,9 @@
                             <label class="form-label small text-muted mb-1">Draft Pesan Komunikasi AI (Dapat Diedit):</label>
                             <textarea id="modal-guru-pola-draft-wa" class="form-control" rows="4" style="font-size: 0.9rem; line-height: 1.5;"></textarea>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Pesan akan masuk antrean pengiriman WhatsApp resmi sekolah.</small>
-                            <button class="btn btn-success btn-sm px-3 fw-semibold" id="btn-kirim-wa-guru-pola" onclick="kirimWaPolaGuru()">
+                        <div class="risk-wa-foot">
+                            <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Pesan masuk antrean WhatsApp resmi sekolah.</small>
+                            <button class="btn btn-success px-3 fw-semibold" id="btn-kirim-wa-guru-pola" onclick="kirimWaPolaGuru()">
                                 <i class="bi bi-send-fill me-1"></i> Kirim WhatsApp
                             </button>
                         </div>
@@ -1076,6 +1104,28 @@
         let currentPolaDataGuru = null;
         let selectedSiswaPolaGuru = null;
 
+        function escHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function inisialNama(nama) {
+            const parts = String(nama || '').trim().split(/\s+/).filter(Boolean);
+            if (!parts.length) return '?';
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        function kelasRisiko(level) {
+            if (level === 'TINGGI') return { tone: 'tinggi', label: 'Tinggi', note: 'Perlu tindakan' };
+            if (level === 'SEDANG') return { tone: 'sedang', label: 'Sedang', note: 'Perlu pantauan' };
+            return { tone: 'aman', label: 'Aman', note: 'Kondisi stabil' };
+        }
+
         async function loadAnalisisPolaGuru() {
             const kelasSelect = document.getElementById('kelas-select-pola-guru');
             const kelasId = kelasSelect ? kelasSelect.value : '';
@@ -1090,13 +1140,14 @@
             const btn = document.getElementById('btn-analisis-guru');
 
             btn.disabled = true;
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Menganalisis...`;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Menganalisis...`;
+            document.getElementById('stats-grid-pola-guru').classList.add('d-none');
 
             content.innerHTML = `
-                <div class="text-center p-4 bg-white rounded-3 shadow-sm text-muted">
-                    <div class="spinner-border text-warning mb-2" style="width: 2.5rem; height: 2.5rem;"></div>
-                    <h6 class="fw-bold text-dark m-0">Gemini AI Sedang Menganalisis Pola Absensi Kelas...</h6>
-                    <small class="text-muted">Memindai data ${weeks} pekan terakhir, mendeteksi pola ketidakhadiran tersembunyi & menyusun rekomendasi Guru BK / Wali Kelas.</small>
+                <div class="risk-state">
+                    <div class="spinner-border text-primary mb-3" role="status"></div>
+                    <h6>Sedang menganalisis pola absensi</h6>
+                    <p>Memindai ${weeks} pekan terakhir, lalu menyusun rekomendasi untuk guru BK dan wali kelas.</p>
                 </div>`;
 
             try {
@@ -1117,14 +1168,16 @@
 
                 filterPolaGuruTabel();
             } catch (err) {
+                document.getElementById('stats-grid-pola-guru').classList.add('d-none');
                 content.innerHTML = `
-                    <div class="alert alert-danger p-3 rounded-3 text-center">
-                        <i class="bi bi-exclamation-triangle-fill fs-4 text-danger mb-1"></i>
-                        <p class="m-0 fw-semibold">${err.message}</p>
+                    <div class="risk-state">
+                        <div class="risk-state-icon"><i class="bi bi-exclamation-triangle"></i></div>
+                        <h6>Analisis belum berhasil</h6>
+                        <p>${escHtml(err.message)}</p>
                     </div>`;
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = `<i class="bi bi-cpu-fill me-1"></i> Analisis AI`;
+                btn.innerHTML = `<i class="bi bi-cpu-fill"></i> Analisis AI`;
             }
         }
 
@@ -1145,44 +1198,74 @@
             const content = document.getElementById('guru-pola-content');
             if (list.length === 0) {
                 content.innerHTML = `
-                    <div class="text-center p-4 bg-white rounded-3 shadow-sm text-muted">
-                        <i class="bi bi-check-circle-fill text-success fs-1 mb-2"></i>
-                        <h6 class="fw-bold text-dark m-0">Tidak Ada Siswa Berisiko pada Kriteria Ini</h6>
-                        <small class="text-muted">Kehadiran siswa di kelas ini terpantau stabil dan aman.</small>
+                    <div class="risk-state">
+                        <div class="risk-state-icon"><i class="bi bi-check-circle"></i></div>
+                        <h6>Tidak ada siswa pada kategori ini</h6>
+                        <p>Ubah kategori di atas bila ingin melihat tingkat risiko yang lain.</p>
                     </div>`;
                 return;
             }
 
-            let html = list.map((s, idx) => {
-                let badge = s.tingkat_risiko === 'TINGGI'
-                    ? `<span class="badge bg-danger">RISIKO TINGGI (${s.skor_risiko || '-'})</span>`
-                    : (s.tingkat_risiko === 'SEDANG'
-                        ? `<span class="badge bg-warning text-dark">RISIKO SEDANG (${s.skor_risiko || '-'})</span>`
-                        : `<span class="badge bg-success">AMAN (${s.skor_risiko || '-'})</span>`);
-
-                const polaBadges = (s.pola_terdeteksi || []).map(p => `<span class="badge bg-light text-dark border me-1 mb-1" style="font-size:0.75rem;">${p}</span>`).join('');
+            const cards = list.map((s) => {
+                const risiko = kelasRisiko(s.tingkat_risiko);
+                const hadir = Number(s.persentase_hadir);
+                const hadirClass = Number.isFinite(hadir) && hadir < 75 ? 'is-bad' : 'is-good';
+                const pola = (s.pola_terdeteksi || [])
+                    .filter(Boolean)
+                    .map(p => `<span class="risk-tag">${escHtml(p)}</span>`)
+                    .join('') || '<span class="risk-tag muted">Tidak ada pola khusus</span>';
+                const ringkas = s.ringkasan_naratif
+                    ? escHtml(s.ringkasan_naratif)
+                    : 'Ringkasan analisis belum tersedia.';
 
                 return `
-                    <div class="card p-3 mb-2 border-0 shadow-sm rounded-3">
-                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
-                            <div>
-                                <h6 class="fw-bold text-dark m-0">${s.nama}</h6>
-                                <small class="text-muted">NIS: ${s.nis || '-'} | Hadir: <strong class="${s.persentase_hadir < 75 ? 'text-danger' : 'text-success'}">${s.persentase_hadir}%</strong> | Alpa: <strong class="text-danger">${s.total_alpa}x</strong> (Streak: ${s.streak_alpa}x)</small>
+                    <article class="risk-card ${risiko.tone}">
+                        <div class="risk-card-top">
+                            <div class="risk-who">
+                                <div class="risk-avatar" aria-hidden="true">${escHtml(inisialNama(s.nama))}</div>
+                                <div class="risk-identity">
+                                    <h6>${escHtml(s.nama)}</h6>
+                                    <span>NIS ${escHtml(s.nis || '-')}</span>
+                                </div>
                             </div>
-                            <div>${badge}</div>
+                            <div class="risk-pill ${risiko.tone}">
+                                <b>${risiko.label} · ${escHtml(s.skor_risiko ?? '-')}</b>
+                                <small>${risiko.note}</small>
+                            </div>
                         </div>
-                        <div class="mb-2">${polaBadges}</div>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-muted text-truncate me-2" style="max-width: 70%;">${s.ringkasan_naratif || '-'}</small>
-                            <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="bukaDetailPolaGuru(${s.siswa_id})">
-                                <i class="bi bi-eye me-1"></i> Rincian & Tindakan AI
+                        <div class="risk-metrics">
+                            <div class="risk-metric">
+                                <strong class="${hadirClass}">${escHtml(s.persentase_hadir ?? 0)}%</strong>
+                                <span>Kehadiran</span>
+                            </div>
+                            <div class="risk-metric">
+                                <strong>${escHtml(s.total_alpa ?? 0)}</strong>
+                                <span>Alpa</span>
+                            </div>
+                            <div class="risk-metric">
+                                <strong>${escHtml(s.streak_alpa ?? 0)}</strong>
+                                <span>Beruntun</span>
+                            </div>
+                        </div>
+                        <div class="risk-tags">${pola}</div>
+                        <div class="risk-card-foot">
+                            <p class="risk-summary">${ringkas}</p>
+                            <button type="button" class="btn btn-outline risk-detail-btn" onclick="bukaDetailPolaGuru(${Number(s.siswa_id)})">
+                                <i class="bi bi-eye"></i> Lihat rincian
                             </button>
                         </div>
-                    </div>
+                    </article>
                 `;
             }).join('');
 
-            content.innerHTML = html;
+            const jumlah = list.length === 1 ? '1 siswa' : `${list.length} siswa`;
+            content.innerHTML = `
+                <div class="risk-results-head">
+                    <strong>${jumlah}</strong>
+                    <span>Diurutkan dari risiko tertinggi</span>
+                </div>
+                <div class="risk-list">${cards}</div>
+            `;
         }
 
         function bukaDetailPolaGuru(siswaId) {

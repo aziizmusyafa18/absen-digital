@@ -114,6 +114,17 @@
                             <p id="wa-instruction" class="text-muted d-none" style="max-width: 500px; margin: 0 auto;">
                                 Buka WhatsApp di HP Anda, tap menu (titik tiga) > <b>Perangkat tertaut</b> > <b>Tautkan perangkat</b>. Kemudian scan QR code di atas untuk menautkan akun admin.
                             </p>
+                            
+                            <p id="wa-error" class="text-danger d-none small" style="max-width: 500px; margin: 0 auto;"></p>
+                            
+                            <div class="d-flex justify-content-center gap-2 mt-3">
+                                <button class="btn btn-outline-primary" onclick="refreshWaQr()" id="btn-refresh-qa">
+                                    <i class="bi bi-arrow-clockwise"></i> Refresh QR
+                                </button>
+                                <button class="btn btn-outline-danger" onclick="logoutWa()">
+                                    <i class="bi bi-box-arrow-right"></i> Logout / Reset
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -243,12 +254,88 @@
                     instruction.classList.add('d-none');
                 } else {
                     qrContainer.innerHTML = '';
-                    statusText.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle-fill"></i> WhatsApp Terputus (${data.status})</span>`;
+                    const errorEl = document.getElementById('wa-error');
+                    if (data.status === 'INIT_FAILED' && data.error) {
+                        statusText.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle-fill"></i> WhatsApp Gagal Diinisialisasi</span>`;
+                        errorEl.textContent = data.error;
+                        errorEl.classList.remove('d-none');
+                    } else if (data.error) {
+                        statusText.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle-fill"></i> WhatsApp Error</span>`;
+                        errorEl.textContent = data.error;
+                        errorEl.classList.remove('d-none');
+                    } else {
+                        statusText.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle-fill"></i> WhatsApp Terputus (${data.status})</span>`;
+                        errorEl.classList.add('d-none');
+                        errorEl.textContent = '';
+                    }
                     instruction.classList.add('d-none');
                 }
             } catch (error) {
                 console.error('Error fetching WA status:', error);
             }
+        }
+
+        async function refreshWaQr() {
+            const btn = document.getElementById('btn-refresh-qa');
+            const original = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Memuat...';
+            try {
+                const res = await fetch('/api/admin/whatsapp/refresh', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showNotificationWA(data.message, 'success');
+                } else {
+                    showNotificationWA(data.error || 'Gagal refresh QR', 'error');
+                }
+            } catch (err) {
+                showNotificationWA('Terjadi kesalahan: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = original;
+            }
+        }
+
+        async function logoutWa() {
+            if (!confirm('Yakin ingin logout WhatsApp Gateway? Session akan dihapus dan Anda harus scan QR code ulang.')) return;
+            try {
+                const res = await fetch('/api/admin/whatsapp/logout', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showNotificationWA(data.message, 'success');
+                    // Force status check
+                    checkWaStatus();
+                } else {
+                    showNotificationWA(data.error || 'Gagal logout', 'error');
+                }
+            } catch (err) {
+                showNotificationWA('Terjadi kesalahan: ' + err.message, 'error');
+            }
+        }
+
+        function showNotificationWA(message, type = 'success') {
+            const el = document.getElementById('wa-error');
+            const statusText = document.getElementById('wa-status-text');
+            if (type === 'error') {
+                el.textContent = message;
+                el.classList.remove('d-none');
+            } else {
+                el.classList.add('d-none');
+                el.textContent = '';
+            }
+            Swal.fire({
+                icon: type,
+                title: type === 'error' ? 'Error' : 'Berhasil',
+                text: message,
+                timer: 3000,
+                showConfirmButton: false
+            });
         }
 
         // Initialize WA Status check
