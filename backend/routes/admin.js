@@ -418,4 +418,144 @@ Instruksi Khusus (SANGAT PENTING):
   }
 });
 
+// ============================================================
+// ADINDA JOURNAL INTELLIGENCE MODULE (JIM) - Admin / Kurikulum
+// ============================================================
+const {
+  analyzeJournalWithGemini,
+  aggregateCurriculumInsights
+} = require('../utils/journalAnalystAI');
+
+// GET: Analisis Jurnal Spesifik untuk Admin / Kurikulum
+router.get('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const jurnalId = req.params.id;
+    const force = req.query.force === 'true';
+
+    const jurnal = await Jurnal.findByPk(jurnalId, {
+      include: [
+        { model: Kelas, as: 'Kelas', attributes: ['nama'] },
+        { model: Guru, as: 'Guru', attributes: ['nama', 'mapel', 'nip'] },
+        {
+          model: Absensi,
+          include: [{ model: Siswa, attributes: ['nama', 'nis'] }]
+        }
+      ]
+    });
+
+    if (!jurnal) {
+      return res.status(404).json({ success: false, error: 'Jurnal tidak ditemukan.' });
+    }
+
+    if (!force && jurnal.ai_analisis) {
+      return res.json({
+        success: true,
+        cached: true,
+        data: jurnal.ai_analisis,
+        jurnal_info: {
+          id: jurnal.id,
+          tanggal: jurnal.tanggal,
+          guru: jurnal.Guru ? jurnal.Guru.nama : '-',
+          mapel: jurnal.mata_pelajaran,
+          kelas: jurnal.Kelas ? jurnal.Kelas.nama : '-',
+          materi: jurnal.materi,
+          catatan: jurnal.catatan
+        }
+      });
+    }
+
+    const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+
+    try {
+      jurnal.ai_analisis = analysisResult;
+      await jurnal.save();
+    } catch (saveErr) {
+      console.warn('[JIM Admin] Gagal menyimpan ai_analisis:', saveErr.message);
+    }
+
+    res.json({
+      success: true,
+      cached: false,
+      data: analysisResult,
+      jurnal_info: {
+        id: jurnal.id,
+        tanggal: jurnal.tanggal,
+        guru: jurnal.Guru ? jurnal.Guru.nama : '-',
+        mapel: jurnal.mata_pelajaran,
+        kelas: jurnal.Kelas ? jurnal.Kelas.nama : '-',
+        materi: jurnal.materi,
+        catatan: jurnal.catatan
+      }
+    });
+  } catch (error) {
+    console.error('[JIM Admin Analisis Error]:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST: Trigger Analisis Ulang Jurnal oleh Admin
+router.post('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const jurnalId = req.params.id;
+    const jurnal = await Jurnal.findByPk(jurnalId, {
+      include: [
+        { model: Kelas, as: 'Kelas', attributes: ['nama'] },
+        { model: Guru, as: 'Guru', attributes: ['nama', 'mapel', 'nip'] },
+        {
+          model: Absensi,
+          include: [{ model: Siswa, attributes: ['nama', 'nis'] }]
+        }
+      ]
+    });
+
+    if (!jurnal) {
+      return res.status(404).json({ success: false, error: 'Jurnal tidak ditemukan.' });
+    }
+
+    const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+
+    try {
+      jurnal.ai_analisis = analysisResult;
+      await jurnal.save();
+    } catch (saveErr) {
+      console.warn('[JIM Admin] Gagal menyimpan ai_analisis:', saveErr.message);
+    }
+
+    res.json({
+      success: true,
+      data: analysisResult
+    });
+  } catch (error) {
+    console.error('[JIM Admin Re-Analisis Error]:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// GET: Rangkuman Pedagogik Seluruh Jurnal untuk Kurikulum
+router.get('/jurnal-pedagogik/overview', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 30;
+    const jurnalList = await Jurnal.findAll({
+      limit: limit,
+      order: [['tanggal', 'DESC'], ['createdAt', 'DESC']],
+      include: [
+        { model: Guru, as: 'Guru', attributes: ['nama', 'mapel'] },
+        { model: Kelas, as: 'Kelas', attributes: ['nama'] }
+      ]
+    });
+
+    const insights = aggregateCurriculumInsights(jurnalList);
+
+    res.json({
+      success: true,
+      data: insights
+    });
+  } catch (error) {
+    console.error('[JIM Kurikulum Overview Error]:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;

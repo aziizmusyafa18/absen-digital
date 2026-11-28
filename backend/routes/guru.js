@@ -512,4 +512,129 @@ router.get("/export-nilai", authMiddleware, async (req, res) => {
   }
 });
 
+// ============================================================
+// ADINDA JOURNAL INTELLIGENCE MODULE (JIM) - Guru Endpoints
+// ============================================================
+const {
+  evaluateJournalRichness,
+  analyzeJournalWithGemini
+} = require("../utils/journalAnalystAI");
+
+// POST: Preview Kekayaan Input Jurnal (Realtime Guru Feedback)
+router.post("/jurnal/preview-analisis", authMiddleware, async (req, res) => {
+  try {
+    const { materi, mata_pelajaran, catatan } = req.body;
+    const richness = evaluateJournalRichness({ materi, mata_pelajaran, catatan });
+
+    let tips = '';
+    if (richness.level === 'rendah') {
+      tips = 'Tips JIM: Tambahkan catatan singkat mengenai respons siswa (misal: antusias, aktif, atau kesulitan) agar cermin reflektif AI dapat membantu evaluasi pembelajaran Anda.';
+    } else if (richness.level === 'sedang') {
+      tips = 'Tips JIM: Tambahkan rencana tindak lanjut (misal: "untuk pertemuan berikutnya akan...") agar analisis substantif dapat mengidentifikasi saran tindak lanjut yang lebih kaya.';
+    } else {
+      tips = 'Luar biasa! Jurnal Anda sangat kaya dan memenuhi kriteria untuk Analisis Substantif komprehensif.';
+    }
+
+    res.json({
+      success: true,
+      richness,
+      tips
+    });
+  } catch (error) {
+    console.error("[JIM Preview Error]:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// GET: Ambil Analisis Jurnal AI (atau generate jika belum ada)
+router.get("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
+  try {
+    const jurnalId = req.params.id;
+    const force = req.query.force === 'true';
+
+    const jurnal = await Jurnal.findOne({
+      where: { id: jurnalId, guru_id: req.user.id },
+      include: [
+        { model: Kelas, as: "Kelas", attributes: ["nama"] },
+        { model: Guru, as: "Guru", attributes: ["nama", "mapel"] },
+        {
+          model: Absensi,
+          include: [{ model: Siswa, attributes: ["nama"] }]
+        }
+      ]
+    });
+
+    if (!jurnal) {
+      return res.status(404).json({ success: false, error: "Jurnal tidak ditemukan atau Anda tidak memiliki akses." });
+    }
+
+    if (!force && jurnal.ai_analisis) {
+      return res.json({
+        success: true,
+        cached: true,
+        data: jurnal.ai_analisis
+      });
+    }
+
+    const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+
+    try {
+      jurnal.ai_analisis = analysisResult;
+      await jurnal.save();
+    } catch (saveErr) {
+      console.warn("[JIM AI] Kolom ai_analisis belum ada di tabel atau gagal simpan:", saveErr.message);
+    }
+
+    res.json({
+      success: true,
+      cached: false,
+      data: analysisResult
+    });
+  } catch (error) {
+    console.error("[JIM Guru Analisis Error]:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST: Analisis Ulang Jurnal
+router.post("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
+  try {
+    const jurnalId = req.params.id;
+    const jurnal = await Jurnal.findOne({
+      where: { id: jurnalId, guru_id: req.user.id },
+      include: [
+        { model: Kelas, as: "Kelas", attributes: ["nama"] },
+        { model: Guru, as: "Guru", attributes: ["nama", "mapel"] },
+        {
+          model: Absensi,
+          include: [{ model: Siswa, attributes: ["nama"] }]
+        }
+      ]
+    });
+
+    if (!jurnal) {
+      return res.status(404).json({ success: false, error: "Jurnal tidak ditemukan." });
+    }
+
+    const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+
+    try {
+      jurnal.ai_analisis = analysisResult;
+      await jurnal.save();
+    } catch (saveErr) {
+      console.warn("[JIM AI] Gagal menyimpan ai_analisis ke DB:", saveErr.message);
+    }
+
+    res.json({
+      success: true,
+      data: analysisResult
+    });
+  } catch (error) {
+    console.error("[JIM Guru Re-Analisis Error]:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;

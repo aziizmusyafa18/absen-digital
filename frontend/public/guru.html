@@ -140,8 +140,14 @@
                                     <input type="text" class="form-control" id="materi" placeholder="Contoh: Pengenalan Array">
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label">Kondisi Kelas / Catatan</label>
-                                    <textarea class="form-control" id="catatan-kelas" rows="2" placeholder="Contoh: Siswa antusias, kondisi kelas nyaman, tidak ada masalah khusus"></textarea>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="form-label mb-0">Kondisi Kelas / Catatan</label>
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.78rem;" onclick="checkRichnessPreview()">
+                                            <i class="bi bi-stars me-1"></i>Evaluasi Kekayaan Jurnal (AI Preview)
+                                        </button>
+                                    </div>
+                                    <textarea class="form-control" id="catatan-kelas" rows="2" placeholder="Contoh: Siswa antusias, diskusi berjalan aktif, 80% siswa memahami materi, waktu presentasi kurang..."></textarea>
+                                    <div id="richness-feedback" class="mt-2 d-none"></div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Jam Selesai</label>
@@ -210,6 +216,7 @@
                                         <th class="text-center">H</th>
                                         <th class="text-center">I</th>
                                         <th class="text-center">A</th>
+                                        <th class="text-center">Analisis AI</th>
                                     </tr>
                                 </thead>
                                 <tbody id="riwayat-absen-tbody"></tbody>
@@ -526,6 +533,151 @@
         </div>
     </div>
 
+    <!-- Modal Analisis Jurnal AI (JIM v1.0 - Cermin Reflektif Guru) -->
+    <div class="modal fade" id="modalJournalAnalysis" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
+                <div class="modal-header border-0 pb-2 bg-light">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-primary" id="modal-jim-mapel">Mata Pelajaran</span>
+                            <span id="modal-jim-badge-mode" class="badge bg-success">MODE A: PEMANDU REFLEKSI</span>
+                            <span id="modal-jim-source" class="badge bg-secondary-subtle text-secondary small">ADINDA JIM v1.0</span>
+                        </div>
+                        <h4 class="fw-bold m-0 mt-1" id="modal-jim-materi">Materi Pembelajaran</h4>
+                        <small class="text-muted" id="modal-jim-meta">Tanggal: - | Kelas: -</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <!-- Loading state -->
+                    <div id="modal-jim-loading" class="text-center py-5">
+                        <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                        <h5 class="fw-bold text-dark">Asisten Jurnal ADINDA sedang menganalisis...</h5>
+                        <p class="text-muted small">Menilai kekayaan input, mengekstrak dinamika kelas, dan menyusun umpan balik pedagogik...</p>
+                    </div>
+
+                    <!-- Content container -->
+                    <div id="modal-jim-content" class="d-none">
+                        <!-- Richness Score Bar -->
+                        <div class="card border-0 mb-3" style="background-color: #f8fafc; border-left: 5px solid #0d6efd !important;">
+                            <div class="card-body p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <h6 class="fw-bold m-0 text-dark">
+                                        <i class="bi bi-speedometer2 text-primary me-2"></i>Kekayaan Input Jurnal
+                                    </h6>
+                                    <span class="badge bg-primary fs-6 px-3 py-1" id="modal-jim-score">Skor: -/10</span>
+                                </div>
+                                <div class="progress mb-2" style="height: 8px;">
+                                    <div id="modal-jim-score-bar" class="progress-bar bg-primary" role="progressbar" style="width: 50%;"></div>
+                                </div>
+                                <p class="small text-muted mb-0" id="modal-jim-score-reason">-</p>
+                            </div>
+                        </div>
+
+                        <!-- Ringkasan Jurnal -->
+                        <div class="p-3 border rounded mb-3 bg-white">
+                            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-file-text me-2 text-primary"></i>Ringkasan Isi Jurnal</h6>
+                            <p class="m-0 text-secondary small" id="modal-jim-summary">-</p>
+                        </div>
+
+                        <!-- Mode A: Pemandu Refleksi -->
+                        <div id="modal-jim-mode-a" class="d-none mb-3">
+                            <div class="alert alert-success border-0 shadow-sm mb-3">
+                                <h6 class="fw-bold text-success mb-1"><i class="bi bi-lightbulb-fill me-2"></i>Pertanyaan Pemandu Reflektif (Mode A)</h6>
+                                <p class="small mb-0">Jurnal ini belum memuat catatan kondisi kelas. Analisis kualitas pembelajaran belum dapat dilakukan. Gunakan pertanyaan berikut untuk refleksi mandiri:</p>
+                            </div>
+                            <div id="modal-jim-guiding-questions" class="d-flex flex-column gap-2 mb-3"></div>
+                            <div class="card border-0 bg-light p-3">
+                                <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-pin-angle me-2"></i>Aspek Belum Tercatat (Dianjurkan dicatat pada KBM berikutnya):</h6>
+                                <ul class="small text-muted mb-0 ps-3" id="modal-jim-unrecorded-areas"></ul>
+                            </div>
+                        </div>
+
+                        <!-- Mode B & C: Analisis Dinamika -->
+                        <div id="modal-jim-mode-bc" class="d-none">
+                            <!-- Observasi Eksplisit -->
+                            <div class="mb-3">
+                                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-eye text-primary me-2"></i>Observasi Eksplisit (Fakta Tertulis)</h6>
+                                <ul class="small text-dark ps-3 mb-0" id="modal-jim-observations"></ul>
+                            </div>
+
+                            <!-- Sinyal Tersirat & Hipotesis -->
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                        <h6 class="fw-bold text-dark mb-2"><i class="bi bi-soundwave text-warning me-2"></i>Sinyal Tersirat</h6>
+                                        <div id="modal-jim-signals" class="d-flex flex-column gap-2"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                        <h6 class="fw-bold text-dark mb-2"><i class="bi bi-patch-question text-info me-2"></i>Hipotesis Pembelajaran</h6>
+                                        <div id="modal-jim-hypotheses" class="d-flex flex-column gap-2"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mode C Extras: Topik, Sentimen, Kekuatan & Saran -->
+                            <div id="modal-jim-mode-c-extras" class="d-none">
+                                <!-- Topik Utama & Sentimen -->
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-7">
+                                        <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-tags text-primary me-2"></i>Topik & Kategori Pembelajaran</h6>
+                                            <div id="modal-jim-topics" class="d-flex flex-wrap gap-1"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-5">
+                                        <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-emoji-smile text-success me-2"></i>Sentimen & Nada Reflektif</h6>
+                                            <div id="modal-jim-sentiment"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Kekuatan & Saran Konkret -->
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <div class="p-3 border rounded h-100 shadow-sm" style="background-color: #f6fffa; border-left: 4px solid #198754 !important;">
+                                            <h6 class="fw-bold text-success mb-2"><i class="bi bi-hand-thumbs-up-fill me-2"></i>Kekuatan yang Tampak</h6>
+                                            <ul class="small text-dark ps-3 mb-0" id="modal-jim-strengths"></ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="p-3 border rounded h-100 shadow-sm" style="background-color: #f7faff; border-left: 4px solid #0d6efd !important;">
+                                            <h6 class="fw-bold text-primary mb-2"><i class="bi bi-signpost-2-fill me-2"></i>Saran Konkret KBM Berikutnya</h6>
+                                            <ul class="small text-dark ps-3 mb-0" id="modal-jim-suggestions"></ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Keterbatasan Analisis (Guardrail Wajib) -->
+                        <div class="alert alert-secondary py-2 px-3 small border-0 mb-3" style="font-size: 0.8rem;">
+                            <i class="bi bi-shield-exclamation me-1 text-warning-emphasis"></i>
+                            <strong>Keterbatasan Analisis (Prinsip Kejujuran):</strong>
+                            <span id="modal-jim-limitations">-</span>
+                        </div>
+
+                        <!-- Catatan Suportif untuk Guru -->
+                        <div class="p-3 border rounded" style="background-color: #fffdf5; border-left: 4px solid #ffc107 !important;">
+                            <h6 class="fw-bold text-warning-emphasis mb-1 small"><i class="bi bi-chat-quote me-1"></i>Pesan Asisten Jurnal untuk Anda:</h6>
+                            <p class="small text-dark m-0" id="modal-jim-teacher-note">-</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-reanalyze-jim" onclick="reanalyzeCurrentJournal()">
+                        <i class="bi bi-arrow-repeat me-1"></i>Analisis Ulang (AI)
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3">
         <div id="notification" class="toast border-0 shadow-lg" role="alert" style="border-radius: var(--radius-md);">
@@ -832,13 +984,248 @@
             try {
                 const res = await fetch('/api/guru/riwayat', { headers: { 'Authorization': `Bearer ${token}` } });
                 const data = await res.json();
-                document.getElementById('riwayat-absen-tbody').innerHTML = data.slice(0, 5).map(j => {
-                    const h = j.Absensis.filter(a => a.status === 'hadir').length;
-                    const i = j.Absensis.filter(a => a.status === 'izin').length;
-                    const a = j.Absensis.filter(a => a.status === 'tanpa_ket').length;
-                    return `<tr><td>${j.jam_mulai}</td><td>${j.Kelas.nama}</td><td class="small">${j.mata_pelajaran}</td><td class="text-center text-success fw-bold">${h}</td><td class="text-center text-warning fw-bold">${i}</td><td class="text-center text-danger fw-bold">${a}</td></tr>`;
+                document.getElementById('riwayat-absen-tbody').innerHTML = data.slice(0, 10).map(j => {
+                    const h = j.Absensis ? j.Absensis.filter(a => a.status === 'hadir').length : 0;
+                    const i = j.Absensis ? j.Absensis.filter(a => a.status === 'izin').length : 0;
+                    const a = j.Absensis ? j.Absensis.filter(a => a.status === 'tanpa_ket').length : 0;
+                    const kNama = j.Kelas ? j.Kelas.nama : '-';
+                    return `<tr>
+                        <td>${j.jam_mulai || '-'}</td>
+                        <td>${kNama}</td>
+                        <td class="small">${j.mata_pelajaran || '-'}</td>
+                        <td class="text-center text-success fw-bold">${h}</td>
+                        <td class="text-center text-warning fw-bold">${i}</td>
+                        <td class="text-center text-danger fw-bold">${a}</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.78rem;" onclick="openJournalAnalysis(${j.id})">
+                                <i class="bi bi-cpu-fill me-1"></i>Analisis
+                            </button>
+                        </td>
+                    </tr>`;
                 }).join('');
             } catch (e) {}
+        }
+
+        // ============================================================
+        // ADINDA JOURNAL INTELLIGENCE MODULE (JIM v1.0) - Frontend Logic
+        // ============================================================
+        async function checkRichnessPreview() {
+            const materi = document.getElementById('materi').value.trim();
+            const mata_pelajaran = document.getElementById('mata-pelajaran').value.trim();
+            const catatan = document.getElementById('catatan-kelas').value.trim();
+
+            const feedbackEl = document.getElementById('richness-feedback');
+            feedbackEl.classList.remove('d-none');
+            feedbackEl.innerHTML = `<div class="d-flex align-items-center gap-2 text-muted small"><span class="spinner-border spinner-border-sm" role="status"></span> Menilai kekayaan input...</div>`;
+
+            try {
+                const res = await fetch('/api/guru/jurnal/preview-analisis', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ materi, mata_pelajaran, catatan })
+                });
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error || 'Gagal mengevaluasi');
+
+                const r = result.richness;
+                let badgeClass = 'bg-secondary';
+                if (r.level === 'tinggi') badgeClass = 'bg-primary';
+                else if (r.level === 'sedang') badgeClass = 'bg-warning text-dark';
+                else badgeClass = 'bg-success';
+
+                feedbackEl.innerHTML = `
+                    <div class="p-2 rounded border" style="background-color: #f8fafc; font-size: 0.82rem;">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-dark"><i class="bi bi-speedometer2 text-primary me-1"></i>Estimasi Kekayaan: <strong>${r.skor}/10</strong></span>
+                            <span class="badge ${badgeClass}">${r.level.toUpperCase()} (${r.mode.replace('_', ' ')})</span>
+                        </div>
+                        <p class="text-secondary mb-1">${r.alasan}</p>
+                        <div class="text-primary fw-medium"><i class="bi bi-lightbulb me-1"></i>${result.tips}</div>
+                    </div>
+                `;
+            } catch (err) {
+                feedbackEl.innerHTML = `<div class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>${err.message}</div>`;
+            }
+        }
+
+        let currentJimJurnalId = null;
+        let jimModalInstance = null;
+
+        async function openJournalAnalysis(jurnalId, force = false) {
+            currentJimJurnalId = jurnalId;
+            if (!jimModalInstance) {
+                jimModalInstance = new bootstrap.Modal(document.getElementById('modalJournalAnalysis'));
+            }
+            jimModalInstance.show();
+
+            const loadingEl = document.getElementById('modal-jim-loading');
+            const contentEl = document.getElementById('modal-jim-content');
+            loadingEl.classList.remove('d-none');
+            contentEl.classList.add('d-none');
+
+            try {
+                const url = `/api/guru/jurnal/${jurnalId}/analisis${force ? '?force=true' : ''}`;
+                const res = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error || 'Gagal memuat analisis');
+
+                renderJimAnalysisContent(result.data);
+                loadingEl.classList.add('d-none');
+                contentEl.classList.remove('d-none');
+            } catch (err) {
+                loadingEl.innerHTML = `
+                    <div class="text-danger py-4">
+                        <i class="bi bi-exclamation-triangle fs-1 d-block mb-2"></i>
+                        <h6 class="fw-bold">Gagal Menganalisis Jurnal</h6>
+                        <p class="small text-muted mb-3">${err.message}</p>
+                        <button class="btn btn-outline-primary btn-sm" onclick="openJournalAnalysis(${jurnalId}, true)">
+                            <i class="bi bi-arrow-repeat me-1"></i>Coba Lagi
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function reanalyzeCurrentJournal() {
+            if (currentJimJurnalId) {
+                openJournalAnalysis(currentJimJurnalId, true);
+            }
+        }
+
+        function renderJimAnalysisContent(data) {
+            if (!data) return;
+
+            // Header Meta
+            const mode = data.mode || 'pemandu_refleksi';
+            const modeBadge = document.getElementById('modal-jim-badge-mode');
+            if (mode === 'analisis_substantif') {
+                modeBadge.className = 'badge bg-primary';
+                modeBadge.textContent = 'MODE C: ANALISIS SUBSTANTIF';
+            } else if (mode === 'analisis_terbatas') {
+                modeBadge.className = 'badge bg-warning text-dark';
+                modeBadge.textContent = 'MODE B: ANALISIS TERBATAS';
+            } else {
+                modeBadge.className = 'badge bg-success';
+                modeBadge.textContent = 'MODE A: PEMANDU REFLEKSI';
+            }
+
+            document.getElementById('modal-jim-source').textContent = data.source || 'ADINDA JIM';
+
+            // Richness
+            const richness = data.richness || { skor: 1, level: 'rendah', alasan: '-' };
+            document.getElementById('modal-jim-score').textContent = `Skor: ${richness.skor}/10 (${richness.level.toUpperCase()})`;
+            document.getElementById('modal-jim-score-bar').style.width = `${richness.skor * 10}%`;
+            document.getElementById('modal-jim-score-reason').textContent = richness.alasan;
+
+            // Ringkasan
+            document.getElementById('modal-jim-summary').textContent = data.ringkasan_jurnal || '-';
+
+            // Section Toggle
+            const modeAEl = document.getElementById('modal-jim-mode-a');
+            const modeBCEl = document.getElementById('modal-jim-mode-bc');
+            const modeCExtrasEl = document.getElementById('modal-jim-mode-c-extras');
+
+            if (mode === 'pemandu_refleksi') {
+                modeAEl.classList.remove('d-none');
+                modeBCEl.classList.add('d-none');
+
+                const pr = data.pemandu_refleksi || { pertanyaan_pemandu: [], area_belum_tercatat: [] };
+                document.getElementById('modal-jim-guiding-questions').innerHTML = (pr.pertanyaan_pemandu || []).map((q, idx) => `
+                    <div class="p-3 border rounded bg-white shadow-sm d-flex gap-2 align-items-start">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-circle" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;">${idx + 1}</span>
+                        <div class="small text-dark fw-medium" style="line-height:1.5;">${q}</div>
+                    </div>
+                `).join('');
+
+                document.getElementById('modal-jim-unrecorded-areas').innerHTML = (pr.area_belum_tercatat || []).map(a => `
+                    <li>${a}</li>
+                `).join('');
+            } else {
+                modeAEl.classList.add('d-none');
+                modeBCEl.classList.remove('d-none');
+
+                const a = data.analisis || {};
+                // Observasi
+                document.getElementById('modal-jim-observations').innerHTML = (a.observasi_eksplisit || []).map(obs => `
+                    <li class="mb-1">${obs}</li>
+                `).join('');
+
+                // Sinyal tersirat
+                document.getElementById('modal-jim-signals').innerHTML = (a.sinyal_tersirat || []).map(s => {
+                    const conf = s.tingkat_keyakinan === 'tinggi' ? 'bg-success' : (s.tingkat_keyakinan === 'sedang' ? 'bg-warning text-dark' : 'bg-secondary');
+                    return `
+                        <div class="p-2 border rounded bg-light small">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fst-italic text-muted">"${s.kutipan}"</span>
+                                <span class="badge ${conf}" style="font-size:0.65rem;">${s.tingkat_keyakinan || 'sedang'}</span>
+                            </div>
+                            <div class="text-dark">${s.tafsiran}</div>
+                        </div>
+                    `;
+                }).join('') || '<div class="text-muted small fst-italic">Tidak ada sinyal tersirat spesifik.</div>';
+
+                // Hipotesis
+                document.getElementById('modal-jim-hypotheses').innerHTML = (a.hipotesis || []).map(h => `
+                    <div class="p-2 border rounded bg-light small">
+                        <div class="mb-1 text-dark">${h.pernyataan}</div>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.65rem;">
+                            <i class="bi bi-clock-history me-1"></i>${h.status || 'perlu_validasi'}
+                        </span>
+                    </div>
+                `).join('') || '<div class="text-muted small fst-italic">Tidak ada hipotesis spesifik.</div>';
+
+                // Mode C Extras
+                if (mode === 'analisis_substantif') {
+                    modeCExtrasEl.classList.remove('d-none');
+
+                    // Topik Utama
+                    document.getElementById('modal-jim-topics').innerHTML = (a.topik_utama || []).map(t => {
+                        let catClass = 'bg-primary-subtle text-primary border border-primary-subtle';
+                        if (t.kategori === 'hambatan') catClass = 'bg-danger-subtle text-danger border border-danger-subtle';
+                        else if (t.kategori === 'keberhasilan') catClass = 'bg-success-subtle text-success border border-success-subtle';
+                        else if (t.kategori === 'rencana') catClass = 'bg-info-subtle text-info border border-info-subtle';
+                        return `
+                            <span class="badge ${catClass} px-2 py-1" title="Kutipan: ${t.kutipan_pendukung || '-'}">
+                                ${t.label} (${t.kategori})
+                            </span>
+                        `;
+                    }).join('') || '<span class="text-muted small">Tidak ada topik diekstrak</span>';
+
+                    // Sentimen
+                    if (a.sentimen) {
+                        const sLabel = a.sentimen.label || 'netral';
+                        const sColor = sLabel === 'positif' ? 'text-success' : (sLabel === 'negatif' ? 'text-danger' : 'text-secondary');
+                        document.getElementById('modal-jim-sentiment').innerHTML = `
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-bold ${sColor} text-capitalize"><i class="bi bi-heart-pulse me-1"></i>${sLabel}</span>
+                                <span class="badge bg-light text-dark border">Nada: ${a.sentimen.nada_reflektif || '-'}</span>
+                            </div>
+                            <p class="small text-muted mb-0" style="font-size:0.78rem;">${a.sentimen.justifikasi || ''}</p>
+                        `;
+                    }
+
+                    // Kekuatan
+                    document.getElementById('modal-jim-strengths').innerHTML = (a.kekuatan || []).map(k => `
+                        <li class="mb-1">${k}</li>
+                    `).join('') || '<li>Dokumentasi KBM telah terisi.</li>';
+
+                    // Saran Konkret
+                    document.getElementById('modal-jim-suggestions').innerHTML = (a.saran_konkret || []).map(s => `
+                        <li class="mb-1">${s}</li>
+                    `).join('') || '<li>Pertahankan konsistensi pencatatan jurnal KBM.</li>';
+                } else {
+                    modeCExtrasEl.classList.add('d-none');
+                }
+            }
+
+            // Keterbatasan & Catatan Guru
+            document.getElementById('modal-jim-limitations').textContent = data.keterbatasan_analisis || '-';
+            document.getElementById('modal-jim-teacher-note').textContent = data.catatan_untuk_guru || '-';
         }
 
         // Nilai Section

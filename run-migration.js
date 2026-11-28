@@ -7,9 +7,10 @@ async function migrate() {
     const tables = await queryInterface.showAllTables();
     
     const targets = [
-      { table: 'guru', column: 'foto' },
-      { table: 'siswa', column: 'foto' },
-      { table: 'orang_tua', column: 'foto' }
+      { table: 'guru', column: 'foto', type: DataTypes.STRING },
+      { table: 'siswa', column: 'foto', type: DataTypes.STRING },
+      { table: 'orang_tua', column: 'foto', type: DataTypes.STRING },
+      { table: 'jurnal', column: 'ai_analisis', type: DataTypes.TEXT('long') }
     ];
 
     for (const target of targets) {
@@ -17,7 +18,7 @@ async function migrate() {
       if (!tableInfo[target.column]) {
         console.log(`Adding column ${target.column} to ${target.table}...`);
         await queryInterface.addColumn(target.table, target.column, {
-          type: DataTypes.STRING,
+          type: target.type || DataTypes.STRING,
           allowNull: true
         });
         console.log(`Successfully added ${target.column} to ${target.table}.`);

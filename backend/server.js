@@ -54,6 +54,14 @@ const initializeDatabase = async () => {
       if (colsMenitKeterlambatan.length === 0) {
         await sequelize.query("ALTER TABLE `jurnal` ADD COLUMN `menit_keterlambatan` INT NOT NULL DEFAULT 0");
       }
+      const [colsCatatan] = await sequelize.query("SHOW COLUMNS FROM `jurnal` LIKE 'catatan'");
+      if (colsCatatan.length === 0) {
+        await sequelize.query("ALTER TABLE `jurnal` ADD COLUMN `catatan` TEXT NULL DEFAULT NULL");
+      }
+      const [colsAiAnalisis] = await sequelize.query("SHOW COLUMNS FROM `jurnal` LIKE 'ai_analisis'");
+      if (colsAiAnalisis.length === 0) {
+        await sequelize.query("ALTER TABLE `jurnal` ADD COLUMN `ai_analisis` LONGTEXT NULL DEFAULT NULL");
+      }
       const [colsNoHpOrtu] = await sequelize.query("SHOW COLUMNS FROM `siswa` LIKE 'no_hp_ortu'");
       if (colsNoHpOrtu.length === 0) {
         await sequelize.query("ALTER TABLE `siswa` ADD COLUMN `no_hp_ortu` VARCHAR(255) NULL");
@@ -63,7 +71,7 @@ const initializeDatabase = async () => {
         await sequelize.query("ALTER TABLE `siswa` ADD COLUMN `nama_ortu` VARCHAR(255) NULL");
       }
     } catch (colErr) {
-      console.warn('⚠️ Warning checking/adding siswa columns:', colErr.message);
+      console.warn('⚠️ Warning checking/adding schema columns:', colErr.message);
     }
 
   } catch (error) {

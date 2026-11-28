@@ -1,232 +1,246 @@
 # ADINDA - Absensi Digital, Informasi Nilai, & Dokumentasi Agenda
 
-**Sistem Administrasi Digital, Kehadiran Siswa, Informasi Nilai, dan Agenda Guru untuk SMK/SMA**
+**Sistem Administrasi Digital, Kehadiran Siswa, Informasi Nilai, Agenda Guru, dan Kecerdasan Buatan (AI Pedagogik & BK) untuk SMK/SMA**
 
-[Fitur](#fitur) • [Tech Stack](#tech-stack) • [Instalasi](#instalasi) • [Konfigurasi](#konfigurasi) • [Struktur Proyek](#struktur-proyek) • [Kontribusi](#kontribusi)
+[Fitur Unggulan](#-fitur-unggulan) • [Kecerdasan Buatan (AI)](#-fitur-kecerdasan-buatan-ai) • [Tech Stack](#️-tech-stack) • [Database Schema](#-database-schema) • [Instalasi](#-instalasi) • [Pengujian](#-pengujian-otomatis-test-suite) • [Akun Default](#-akun-default)
 
 ---
 
 ## 📝 Overview
 
-**ADINDA** (_Absensi Digital, Informasi Nilai, & Dokumentasi Agenda_) adalah platform komprehensif manajemen kehadiran, rekapitulasi penilaian, dan jurnal guru yang dirancang untuk mempermudah proses administrasi sekolah (SMK/SMA). Sistem ini menggabungkan kemudahan input data oleh guru dengan transparansi rekapitulasi bagi admin serta notifikasi WhatsApp otomatis ke orang tua secara real-time.
-
-### Highlights
-
-- **AI-Powered WhatsApp Notifications** - Integrasi Google Gemini AI untuk merangkum dan mengirim rekap absensi harian yang dipersonalisasi ke orang tua setiap jam 14:00.
-- **Smart Monitoring** - Deteksi otomatis siswa yang tidak hadir (Alpa) selama 3 kali berturut-turut pada mata pelajaran yang sama.
-- **Session Locking** - Sistem penguncian sesi absen untuk memastikan integritas data kehadiran real-time.
-- **Comprehensive Reporting** - Rekapitulasi nilai dan absensi (harian/bulanan) dengan ekspor Excel yang detail per mata pelajaran.
-- **Modern UI** - Antarmuka responsif menggunakan Bootstrap 5 dan CSS kustom dengan fitur Scan QR Code yang diperbarui.
-- **Secure Auth** - Autentikasi menggunakan JWT (JSON Web Token) dan enkripsi Bcrypt.
+**ADINDA** (*Absensi Digital, Informasi Nilai, & Dokumentasi Agenda*) adalah platform modern manajemen akademik sekolah yang dirancang untuk SMK dan SMA. Sistem ini mengintegrasikan pencatatan kehadiran siswa secara real-time, penilaian akademik, agenda KBM guru, gateway WhatsApp otomatis, serta modul analisis kecerdasan buatan (**Google Gemini AI**) untuk evaluasi pedagogik jurnal guru dan deteksi dini pola ketidakhadiran siswa oleh Bimbingan Konseling (BK) dan Wali Kelas.
 
 ---
 
-## ✨ Fitur Terbaru (Update)
+## ✨ Fitur Unggulan
 
-### 🤖 Kecerdasan Buatan (AI) & WhatsApp
+### 👨‍🏫 Portal Guru
+* **Input Absensi Real-Time & Bukti Foto Kamera**: Absensi per mata pelajaran dilengkapi foto kamera KBM langsung.
+* **Smart Jam Wajib Masuk & Toleransi Keterlambatan**: Perhitungan otomatis status kedatangan (*Tepat Waktu* atau *Terlambat X menit*) berdasarkan jam wajib masuk yang ditetapkan admin dengan batas toleransi 10 menit.
+* **Detail Jurnal Pembelajaran KBM**: Dokumentasi materi, jam selesai, dan catatan kondisi kelas.
+* **Evaluasi Kekayaan Jurnal (AI Preview)**: Fitur pengecekan instan saat guru mengetik catatan kelas untuk memberikan tips pedagogik langsung agar jurnal lebih kaya dan bermakna.
+* **Asisten Jurnal ADINDA (JIM v1.0)**: Modal "Cermin Reflektif" pada riwayat KBM guru untuk melihat analisis dinamika kelas, pertanyaan reflektif, atau saran perbaikan KBM berikutnya.
+* **Input Nilai & Ekspor Excel**: Penginputan nilai tugas/harian/ujian per kelas dan unduh rekapitulasi nilai berformat Excel (`.xlsx`).
 
-| Fitur                 | Deskripsi                                                                                                        |
-| :-------------------- | :--------------------------------------------------------------------------------------------------------------- |
-| **Rekap Harian AI**   | Otomatis merangkum ketidakhadiran siswa menggunakan Google Gemini AI dan mengirimnya ke orang tua jam 14:00 WIB. |
-| **Peringatan Dini**   | Notifikasi khusus jika siswa terdeteksi Alpa 3x berturut-turut pada mata pelajaran tertentu.                     |
-| **Warning Kehadiran** | Fitur "Early Warning" bulanan untuk siswa dengan tingkat kehadiran di bawah 75%.                                 |
-| **Queue System**      | Sistem antrean pengiriman pesan WhatsApp untuk menghindari pemblokiran akun.                                     |
+### 🛠️ Dashboard Admin & Kurikulum
+* **Monitoring Absensi Real-Time**: Pemantauan langsung KBM yang sedang berlangsung melalui WebSocket (Socket.io) dengan peringatan suara (*Text-to-Speech*) otomatis jika guru terlambat masuk kelas.
+* **Insight Jurnal Kurikulum (JIM Overview)**: Rangkuman pedagogik sekolah untuk membaca tren kualitas jurnal, hambatan belajar siswa, aktivitas KBM dominan, dan rekomendasi kebijakan kurikulum tanpa membaca ratusan jurnal secara manual.
+* **Manajemen Data Master Terpadu**: CRUD Kelas, Siswa, Guru, Jurusan, Mata Pelajaran, dan penetapan jadwal `Guru-Kelas`.
+* **WhatsApp Gateway Management**: Monitor koneksi WhatsApp Web, QR code scanner, trigger rekap manual, dan antrean pengiriman pesan.
 
-### 📊 Manajemen Data & Laporan
+### 👨‍👩‍👦 Portal Publik & Orang Tua
+* **Cek Kehadiran Mandiri**: Pencarian riwayat kehadiran siswa berdasarkan NIS atau Nama.
+* **Dashboard Orang Tua**: Tampilan riwayat kehadiran harian siswa, mata pelajaran yang dipelajari, status kehadiran, dan foto kegiatan KBM.
+* **Pemberitahuan WhatsApp Otomatis**: Menerima laporan rekap ketidakhadiran harian personal dari sekolah.
 
-| Fitur                    | Deskripsi                                                                                     |
-| :----------------------- | :-------------------------------------------------------------------------------------------- |
-| **Eksport Nilai Detail** | Rekap nilai bulanan per mata pelajaran dengan perhitungan rata-rata otomatis ke format Excel. |
-| **Locking Session**      | Penguncian sesi absensi guru untuk mencegah manipulasi atau duplikasi data kehadiran.         |
-| **Filter Canggih**       | Filter rekapitulasi berdasarkan Jurusan, Kelas, Bulan, dan Mata Pelajaran.                    |
-| **Contact Management**   | Manajemen nomor WhatsApp orang tua terintegrasi dalam data master siswa.                      |
+---
 
-### 👨‍🏫 Guru
+## 🤖 Fitur Kecerdasan Buatan (AI)
 
-| Fitur                   | Deskripsi                                                  |
-| :---------------------- | :--------------------------------------------------------- |
-| **Input Absensi**       | Melakukan absensi siswa per mata pelajaran                 |
-| **Notifikasi Otomatis** | Pesan WhatsApp otomatis ke ortu jika siswa Alpa/Izin/Sakit |
-| **Jurnal Harian**       | Mencatat jurnal kegiatan belajar mengajar                  |
-| **Input Nilai**         | Manajemen nilai siswa untuk setiap kelas                   |
-| **Dashboard Guru**      | Ringkasan jadwal dan riwayat mengajar                      |
-| **Edit Profil**         | Personalisasi identitas dan foto profil guru               |
+Sistem ADINDA dilengkapi modul AI tingkat lanjut berbasis **Google Gemini**:
 
-### 👨‍👩‍👦 Orang Tua / Publik
+### 1. 📖 ADINDA Journal Intelligence Module (JIM v1.0)
+Modul evaluasi pedagogik jurnal KBM berbasis arsitektur **3 Lapis**:
 
-| Fitur              | Deskripsi                                             |
-| :----------------- | :---------------------------------------------------- |
-| **Pesan WhatsApp** | Menerima peringatan otomatis jika anak tidak hadir    |
-| **Cek Kehadiran**  | Pencarian status kehadiran siswa berdasarkan NIS/Nama |
-| **Dashboard Ortu** | Melihat riwayat kehadiran anak secara real-time       |
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│ Lapis 1: Penilaian Kekayaan Input (Richness Assessment 1–10)           │
+│ - Dihitung secara deterministik oleh backend sebelum memanggil AI      │
+│ - Metrik: Panjang catatan, kata kunci kondisi, tindak lanjut, respons  │
+└────────────────────────────────────┬───────────────────────────────────┘
+                                     │
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│ Lapis 2: Pemilihan Strategi Prompt Adaptif (Adaptive Prompt Selection) │
+│ ├─ Skor 1–3 (Rendah)  ➜ Mode A: "Pemandu Refleksi" (Anti-Halusinasi)   │
+│ ├─ Skor 4–6 (Sedang)  ➜ Mode B: "Analisis Terbatas" (Perlu Validasi)   │
+│ └─ Skor 7–10 (Tinggi) ➜ Mode C: "Analisis Substantif" (Penuh & Rinci)  │
+└────────────────────────────────────┬───────────────────────────────────┘
+                                     │
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│ Lapis 3: Kalibrasi Kedalaman Output (Depth Calibration)                │
+│ - Jurnal Minim: Umpan balik singkat terarah pada kelengkapan reflektif │
+│ - Jurnal Kaya : Analisis mendalam berbasis kutipan asli teks guru      │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+* **Prinsip "Cermin Reflektif"**: Bertindak sebagai analis pedagogik suportif, bukan penilai atau pengawas.
+* **Guardrails Ketat**:
+  * Mengakui keterbatasan data (tidak berhalusinasi saat data minim).
+  * Bersifat non-judgmental (tidak menghakimi guru).
+  * Berbasis bukti tekstual langsung dari catatan guru.
+  * Pelabelan ketidakpastian wajib (`perlu_validasi`).
+  * Anonimisasi nama siswa secara otomatis.
+* **Generator Fallback Deterministik**: Jika kuota API Gemini habis atau offline, sistem tetap 100% fungsional menghasilkan struktur JSON analisis yang valid.
+
+### 2. 🛡️ Deteksi Pola Ketidakhadiran Siswa (AI BK & Wali Kelas)
+* **Analisis Riwayat 4 Minggu**: Mengekstrak tren kehadiran mingguan, distribusi hari, dan mata pelajaran tertentu.
+* **Deteksi Pola Perilaku**:
+  * *Senin Syndrome* (kecenderungan alpa setiap awal pekan pasca-libur).
+  * *Gradual Decline* (penurunan kehadiran bertahap dari minggu ke minggu).
+  * *Alpa Berturut-turut* (peringatan kritis $\ge 3$ sesi tanpa keterangan).
+  * *Penghindaran Mata Pelajaran Tertentu*.
+* **Rekomendasi Intervensi**: Rencana tindakan spesifik terpisah untuk Guru BK (pendekatan konseling psikologis) dan Wali Kelas (dialog motivasi).
+* **Draft WhatsApp Orang Tua**: Pesan empati siap kirim yang menyoroti risiko akademik jika tren tidak membaik.
+
+### 3. 💬 Chatbot Asisten AI Akademik
+* Widget chatbot interaktif di dashboard untuk menjawab pertanyaan seputar kehadiran, keaktifan, materi, dan nilai siswa.
+* Dilengkapi *guardrails* akademik ketat yang menolak pertanyaan di luar topik sekolah (hiburan, resep, politik, dll.) dengan santun.
+
+### 4. 📲 Notifikasi WhatsApp Otomatis
+* **Rekap Harian Jam 14:00 WIB**: Menggunakan Node-Cron untuk otomatis merangkum ketidakhadiran siswa dan mengirimkan pesan santun ke nomor WhatsApp orang tua.
+* **Warning 75% Kehadiran**: Peringatan dini bulanan untuk siswa yang tingkat kehadirannya di bawah ambang batas kelulusan.
 
 ---
 
 ## 🛠️ Tech Stack
 
-### Backend
+| Komponen | Teknologi | Keterangan |
+| :--- | :--- | :--- |
+| **Runtime** | Node.js (v18+) | Platform eksekusi JavaScript |
+| **Framework** | Express.js (v5) | RESTful API dan routing |
+| **Database** | MySQL / MariaDB | Relational Database Management System |
+| **ORM** | Sequelize (v6) | Pemodelan data relasional dan query builder |
+| **Realtime** | Socket.io (v4) | Notifikasi keterlambatan dan absensi real-time |
+| **Kecerdasan Buatan** | Google Gemini AI | `@google/generative-ai` (Gemini 3.5 Flash Lite / Pro) |
+| **WhatsApp Gateway**| WhatsApp-Web.js | Puppeteer headless/headed WhatsApp automation |
+| **Penjadwal** | Node-Cron | Eksekusi background job harian otomatis |
+| **Spreadsheet** | ExcelJS | Pembangkit laporan Excel berformat kompleks |
+| **Keamanan** | JWT & BcryptJS | Autentikasi token dan enkripsi kata sandi |
+| **Frontend** | Bootstrap 5 & Vanilla JS | Antarmuka responsif tanpa beban framework berat |
 
-| Teknologi            | Deskripsi                                               |
-| :------------------- | :------------------------------------------------------ |
-| **Node.js**          | Runtime environment JavaScript                          |
-| **Express.js**       | Web framework untuk API                                 |
-| **Sequelize**        | ORM untuk interaksi database MySQL                      |
-| **Socket.io**        | Komunikasi real-time dua arah                           |
-| **WhatsApp-Web.js**  | Library gateway WhatsApp                                |
-| **Google Gemini AI** | Pembangkit pesan notifikasi otomatis yang natural       |
-| **Node-Cron**        | Penjadwal tugas otomatis (Rekap harian jam 14:00)       |
-| **ExcelJS**          | Library untuk export data ke format .xlsx yang kompleks |
-| **JWT**              | Mekanisme keamanan autentikasi                          |
+---
 
-### Frontend
+## 📊 Database Schema
 
-| Teknologi            | Deskripsi                             |
-| :------------------- | :------------------------------------ |
-| **Bootstrap 5**      | Framework CSS untuk desain responsif  |
-| **Vanilla JS**       | Logika frontend tanpa framework berat |
-| **Socket.io Client** | Penerima notifikasi real-time         |
+Struktur relasi tabel utama dalam ADINDA:
 
-### Database
-
-| Teknologi | Deskripsi                            |
-| :-------- | :----------------------------------- |
-| **MySQL** | Sistem manajemen database relasional |
+```text
+┌─────────────────┐       ┌─────────────────┐       ┌─────────────────┐
+│      Guru       │       │      Kelas      │       │     Jurusan     │
+├─────────────────┤       ├─────────────────┤       ├─────────────────┤
+│ id (PK)         │       │ id (PK)         │       │ id (PK)         │
+│ nama, nip       │       │ nama, tingkat   │       │ nama            │
+│ mapel           │       │ jurusan_id (FK)─┼───────┤ singkatan       │
+│ jam_mulai       │       └────────┬────────┘       └─────────────────┘
+│ foto            │                │
+└────────┬────────┘                │
+         │         ┌───────────────┴───────────────┐
+         │         │                               │
+         ▼         ▼                               ▼
+┌─────────────────────────┐             ┌─────────────────────┐
+│         Jurnal          │             │        Siswa        │
+├─────────────────────────┤             ├─────────────────────┤
+│ id (PK)                 │             │ id (PK)             │
+│ guru_id, kelas_id (FK)  │             │ nis, nama, kelamin  │
+│ tanggal, jam_mulai      │             │ kelas_id (FK)       │
+│ jam_selesai, mapel      │             │ no_hp_ortu          │
+│ materi, catatan         │             │ nama_ortu, foto     │
+│ foto_kegiatan           │             └──────────┬──────────┘
+│ status_masuk            │                        │
+│ menit_keterlambatan     │                        │
+│ ai_analisis (LONGTEXT)  │◄──(Hasil JIM v1.0)     │
+└────────┬────────────────┘                        │
+         │                                         │
+         ▼                                         ▼
+┌─────────────────────────────────────────────────────────────┐
+│                           Absensi                           │
+├─────────────────────────────────────────────────────────────┤
+│ id (PK), jurnal_id (FK), siswa_id (FK), status, keterangan  │
+└─────────────────────────────────────────────────────────────┘
+```
 
 ---
 
 ## 🚀 Instalasi
 
-### Prasyarat
+### 1. Prasyarat
+* Node.js v18.0.0 atau lebih tinggi
+* MySQL Server (XAMPP, MySQL Installer, atau Docker)
+* Google Chrome (untuk engine WhatsApp-Web.js)
 
-- Node.js v18 atau lebih tinggi
-- MySQL / MariaDB
-- npm (Node Package Manager)
-
-### Langkah Cepat
+### 2. Langkah Instalasi
 
 ```bash
 # 1. Clone repositori
 git clone <repository-url>
 cd absen-digital
 
-# 2. Instal dependensi
+# 2. Pasang dependensi
 npm install
 
-# 3. Konfigurasi Database
-# Buat database bernama 'absen_digital' di MySQL Anda
-# Import file 'absen_digital.sql' ke database tersebut
-
-# 4. Atur Environment
-# Buat file .env di root folder (lihat bagian Konfigurasi)
-
-# 5. Jalankan Aplikasi
-# Mode Produksi
-npm start
-
-# Mode Pengembangan (Auto-reload)
-npm run dev
+# 3. Konfigurasi Environment
+# Salin atau buat file .env di direktori root proyek
 ```
 
----
-
-## ⚙️ Konfigurasi
-
-### Environment Variables (.env)
-
-Pastikan Anda mengatur file `.env` di folder `backend/` atau root sesuai kebutuhan:
+### 3. Konfigurasi `.env`
 
 ```dotenv
 PORT=3000
 DB_HOST=localhost
 DB_USER=root
-DB_PASS=
+DB_PASSWORD=
 DB_NAME=absen_digital
-JWT_SECRET=rahasia_super_kuat
-GEMINI_API_KEY=your_gemini_api_key_here
+
+JWT_SECRET=kunci_rahasia_adinda_jwt_2026
+
+# Google Gemini AI
+GEMINI_API_KEY=AIzaSyYourGeminiApiKeyHere
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
----
+### 4. Setup Database & Migrasi
 
-## 🔐 Sistem Keamanan
+Buat database `absen_digital` di MySQL, lalu impor skema dasar:
+```bash
+# Impor skema tabel awal
+mysql -u root -p absen_digital < absen_digital.sql
 
-Aplikasi ini diimplementasikan dengan standar keamanan modern untuk melindungi data sensitif:
-
-- **JWT (JSON Web Token)** - Autentikasi stateless untuk mengamankan API endpoint.
-- **Bcrypt Hashing** - Semua password disimpan dalam format hash yang tidak dapat didekripsi.
-- **Role-Based Access Control (RBAC)** - Pembatasan akses fitur berdasarkan peran (Admin, Guru, Orang Tua).
-- **CORS Protection** - Membatasi permintaan API hanya dari domain yang diizinkan.
-- **Input Validation & Sanitization** - Melindungi aplikasi dari serangan SQL Injection dan XSS.
-- **Multer File Filter** - Validasi tipe file dan ukuran pada upload foto profil untuk mencegah eksekusi file berbahaya.
-
----
-
-## 📊 Database Schema
-
-### Core Tables Structure
-
-```text
-┌──────────────┐      ┌─────────────┐      ┌────────────┐
-│    Users     │      │    Kelas    │      │   Jurusan  │
-├──────────────┤      ├─────────────┤      ├────────────┤
-│ id (PK)      │      │ id (PK)      │      │ id (PK)    │
-│ username     │      │ nama         │      │ nama       │
-│ password     │      │ tingkat      │      │ singkatan  │
-│ role         │      │ jurusan_id   │◄─────┤ deskripsi  │
-└──────────────┘      └─────────────┘      └────────────┘
-       │                     ▲
-       ▼                     │
-┌──────────────┐      ┌────────────┐       ┌────────────────┐
-│     Guru     │      │    Siswa   │       │ LogNotifikasi  │
-├──────────────┤      ├────────────┤       ├────────────────┤
-│ id (PK)      │      │ id (PK)    │       │ id (PK)        │
-│ user_id (FK) │      │ nis        │       │ pesan          │
-│ nip          │      │ nama       │       │ no_tujuan      │
-│ nama         │      │ kelas_id   │─────┐ │ status         │
-│ mapel        │      │ no_hp_ortu │     │ │ siswa_id (FK)  │
-└──────────────┘      └────────────┘     │ └────────────────┘
-       │                     │           │          ▲
-       ▼                     ▼           ▼          │
-┌──────────────┐      ┌────────────┐      ┌────────────┐
-│    Jurnal    │      │   Absensi  │      │    Nilai   │
-├──────────────┤      ├────────────┤      ├────────────┤
-│ id (PK)      │      │ id (PK)    │      │ id (PK)    │
-│ guru_id (FK) │◄─────│ jurnal_id  │      │ siswa_id   │
-│ kelas_id (FK)│      │ siswa_id   │      │ kelas_id   │
-│ mapel        │      │ status     │      │ nilai      │
-│ foto_kegiatan│      └────────────┘      └────────────┘
-└──────────────┘
+# Jalankan migrasi kolom terbaru (ai_analisis, foto, jam_mulai, dll.)
+node run-migration.js
 ```
 
+### 5. Menjalankan Aplikasi
+
+```bash
+# Mode Produksi
+npm start
+
+# Mode Pengembangan (Nodemon dengan auto-reload)
+npm run dev
+```
+
+Buka peramban di `http://localhost:3000` untuk mengakses aplikasi.
+
 ---
 
-## 📁 Struktur Proyek
+## 🧪 Pengujian Otomatis (Test Suite)
 
-```text
-absen-digital/
-├── backend/
-│   ├── config/          # Konfigurasi Database
-│   ├── middleware/      # Auth & Upload Middleware
-│   ├── models/          # Sequelize Models
-│   ├── routes/          # API Endpoints
-│   ├── socket/          # Socket.io Logic
-│   └── server.js        # Main Entry Point
-├── frontend/
-│   └── public/          # HTML, CSS, & JS Files
-├── uploads/             # File storage (Profiles/Import)
-├── absen_digital.sql    # Database Schema
-└── package.json         # Project Dependencies
+Proyek ini dilengkapi rangkaian pengujian unit dan integrasi mandiri:
+
+```bash
+# 1. Pengujian ADINDA Journal Intelligence Module (JIM v1.0)
+# Menguji penilaian kekayaan deterministik (Lapis 1), pemetaan mode adaptif (Lapis 2),
+# validasi skema JSON Mode A/B/C (Lapis 3), guardrail anonimisasi, dan fallback generator
+node test-journal-ai.js
+
+# 2. Pengujian Deteksi Pola Ketidakhadiran (AI BK & Wali Kelas)
+# Menguji deteksi Senin Syndrome, Gradual Decline, 3x Alpa berturut-turut, dan koneksi Gemini
+node test-pattern-ai.js
 ```
 
 ---
 
 ## 🔑 Akun Default
 
-Setelah menjalankan database setup, Anda dapat masuk dengan:
+Setelah database siap, gunakan akun berikut untuk masuk:
 
-| Role      | Username / NIP        | Password   |
-| :-------- | :-------------------- | :--------- |
-| **Admin** | `admin`               | `admin123` |
-| **Guru**  | `123456` (Contoh NIP) | `password` |
+| Role | Username / NIP | Password | Akses Halaman |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin` | `admin123` | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html` |
+| **Guru** | `123456` (NIP Guru) | `password` | `guru.html` |
+| **Publik / Ortu** | *(Tanpa Login)* | - | `ortu.html` |
 
 ---
 
@@ -234,14 +248,6 @@ Setelah menjalankan database setup, Anda dapat masuk dengan:
 
 Proyek ini dilisensikan di bawah [MIT License](LICENSE).
 
----
-
-## 👨‍💻 Author
-
-Dikembangkan oleh **saya sendiri**
-
----
-
 <p align="center">
-  Dibuat dengan ❤️ untuk kemajuan pendidikan Indonesia
+  <strong>ADINDA</strong> • Dibuat dengan dedikasi untuk kemajuan mutu pendidikan dan administrasi sekolah digital di Indonesia 🇮🇩
 </p>

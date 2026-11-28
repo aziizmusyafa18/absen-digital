@@ -186,6 +186,9 @@
                             Aktivitas Absensi Real-time
                         </div>
                         <div class="d-flex gap-2">
+                            <button class="btn btn-outline-primary btn-sm" onclick="showCurriculumPedagogicOverview()">
+                                <i class="bi bi-cpu-fill me-1"></i> Insight Jurnal (JIM)
+                            </button>
                             <button class="btn btn-outline btn-sm" id="btn-enable-late-sound" onclick="enableLateSound()">
                                 <i class="bi bi-volume-up"></i> Aktifkan Suara
                             </button>
@@ -207,6 +210,7 @@
                                     <th class="text-center">Izin</th>
                                     <th class="text-center">Alpha</th>
                                     <th>Foto</th>
+                                    <th class="text-center">Analisis AI</th>
                                 </tr>
                             </thead>
                             <tbody id="absen-tbody">
@@ -314,6 +318,236 @@
                 </div>
                 <div class="modal-body text-center p-4">
                     <img id="modal-photo-img" src="" class="img-fluid rounded-3 shadow-sm" alt="Foto Kegiatan">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Analisis Jurnal AI untuk Admin / Kurikulum (JIM v1.0) -->
+    <div class="modal fade" id="modalJournalAnalysisAdmin" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
+                <div class="modal-header border-0 pb-2 bg-light">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-primary" id="admin-jim-mapel">Mata Pelajaran</span>
+                            <span id="admin-jim-badge-mode" class="badge bg-success">MODE A: PEMANDU REFLEKSI</span>
+                            <span id="admin-jim-source" class="badge bg-secondary-subtle text-secondary small">ADINDA JIM v1.0</span>
+                        </div>
+                        <h4 class="fw-bold m-0 mt-1" id="admin-jim-materi">Materi Pembelajaran</h4>
+                        <small class="text-muted" id="admin-jim-meta">Guru: - | Kelas: -</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <!-- Loading state -->
+                    <div id="admin-jim-loading" class="text-center py-5">
+                        <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                        <h5 class="fw-bold text-dark">Asisten Jurnal ADINDA sedang menganalisis...</h5>
+                        <p class="text-muted small">Menilai kekayaan catatan guru, mengekstrak pola dinamika kelas, dan menyusun evaluasi pedagogik...</p>
+                    </div>
+
+                    <!-- Content container -->
+                    <div id="admin-jim-content" class="d-none">
+                        <!-- Richness Score Bar -->
+                        <div class="card border-0 mb-3" style="background-color: #f8fafc; border-left: 5px solid #0d6efd !important;">
+                            <div class="card-body p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <h6 class="fw-bold m-0 text-dark">
+                                        <i class="bi bi-speedometer2 text-primary me-2"></i>Kekayaan Input Jurnal
+                                    </h6>
+                                    <span class="badge bg-primary fs-6 px-3 py-1" id="admin-jim-score">Skor: -/10</span>
+                                </div>
+                                <div class="progress mb-2" style="height: 8px;">
+                                    <div id="admin-jim-score-bar" class="progress-bar bg-primary" role="progressbar" style="width: 50%;"></div>
+                                </div>
+                                <p class="small text-muted mb-0" id="admin-jim-score-reason">-</p>
+                            </div>
+                        </div>
+
+                        <!-- Ringkasan Jurnal -->
+                        <div class="p-3 border rounded mb-3 bg-white">
+                            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-file-text me-2 text-primary"></i>Ringkasan Isi Jurnal</h6>
+                            <p class="m-0 text-secondary small" id="admin-jim-summary">-</p>
+                        </div>
+
+                        <!-- Mode A: Pemandu Refleksi -->
+                        <div id="admin-jim-mode-a" class="d-none mb-3">
+                            <div class="alert alert-success border-0 shadow-sm mb-3">
+                                <h6 class="fw-bold text-success mb-1"><i class="bi bi-lightbulb-fill me-2"></i>Pertanyaan Pemandu Reflektif (Mode A)</h6>
+                                <p class="small mb-0">Jurnal ini hanya memuat materi pelajaran tanpa catatan kondisi kelas. Analisis kualitas pembelajaran belum dapat dilakukan.</p>
+                            </div>
+                            <div id="admin-jim-guiding-questions" class="d-flex flex-column gap-2 mb-3"></div>
+                            <div class="card border-0 bg-light p-3">
+                                <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-pin-angle me-2"></i>Aspek Belum Tercatat oleh Guru:</h6>
+                                <ul class="small text-muted mb-0 ps-3" id="admin-jim-unrecorded-areas"></ul>
+                            </div>
+                        </div>
+
+                        <!-- Mode B & C: Analisis Dinamika -->
+                        <div id="admin-jim-mode-bc" class="d-none">
+                            <!-- Observasi Eksplisit -->
+                            <div class="mb-3">
+                                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-eye text-primary me-2"></i>Observasi Eksplisit (Fakta Tertulis)</h6>
+                                <ul class="small text-dark ps-3 mb-0" id="admin-jim-observations"></ul>
+                            </div>
+
+                            <!-- Sinyal Tersirat & Hipotesis -->
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                        <h6 class="fw-bold text-dark mb-2"><i class="bi bi-soundwave text-warning me-2"></i>Sinyal Tersirat</h6>
+                                        <div id="admin-jim-signals" class="d-flex flex-column gap-2"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                        <h6 class="fw-bold text-dark mb-2"><i class="bi bi-patch-question text-info me-2"></i>Hipotesis Pembelajaran</h6>
+                                        <div id="admin-jim-hypotheses" class="d-flex flex-column gap-2"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mode C Extras: Topik, Sentimen, Kekuatan & Saran -->
+                            <div id="admin-jim-mode-c-extras" class="d-none">
+                                <!-- Topik Utama & Sentimen -->
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-7">
+                                        <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-tags text-primary me-2"></i>Topik & Kategori Pembelajaran</h6>
+                                            <div id="admin-jim-topics" class="d-flex flex-wrap gap-1"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-5">
+                                        <div class="p-3 border rounded h-100 bg-white shadow-sm">
+                                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-emoji-smile text-success me-2"></i>Sentimen & Nada Guru</h6>
+                                            <div id="admin-jim-sentiment"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Kekuatan & Saran Konkret -->
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <div class="p-3 border rounded h-100 shadow-sm" style="background-color: #f6fffa; border-left: 4px solid #198754 !important;">
+                                            <h6 class="fw-bold text-success mb-2"><i class="bi bi-hand-thumbs-up-fill me-2"></i>Kekuatan Pembelajaran</h6>
+                                            <ul class="small text-dark ps-3 mb-0" id="admin-jim-strengths"></ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="p-3 border rounded h-100 shadow-sm" style="background-color: #f7faff; border-left: 4px solid #0d6efd !important;">
+                                            <h6 class="fw-bold text-primary mb-2"><i class="bi bi-signpost-2-fill me-2"></i>Saran Konkret untuk Guru & Kurikulum</h6>
+                                            <ul class="small text-dark ps-3 mb-0" id="admin-jim-suggestions"></ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Keterbatasan Analisis (Guardrail Wajib) -->
+                        <div class="alert alert-secondary py-2 px-3 small border-0 mb-3" style="font-size: 0.8rem;">
+                            <i class="bi bi-shield-exclamation me-1 text-warning-emphasis"></i>
+                            <strong>Keterbatasan Analisis (Prinsip Kejujuran):</strong>
+                            <span id="admin-jim-limitations">-</span>
+                        </div>
+
+                        <!-- Catatan untuk Guru -->
+                        <div class="p-3 border rounded" style="background-color: #fffdf5; border-left: 4px solid #ffc107 !important;">
+                            <h6 class="fw-bold text-warning-emphasis mb-1 small"><i class="bi bi-chat-quote me-1"></i>Catatan Umpan Balik untuk Guru:</h6>
+                            <p class="small text-dark m-0" id="admin-jim-teacher-note">-</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-admin-reanalyze-jim" onclick="reanalyzeAdminJournal()">
+                        <i class="bi bi-arrow-repeat me-1"></i>Analisis Ulang (AI)
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Rangkuman Pedagogik Kurikulum (JIM Overview) -->
+    <div class="modal fade" id="modalCurriculumOverview" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
+                <div class="modal-header border-0 pb-2 bg-light">
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary">TIM KURIKULUM & KEPALA SEKOLAH</span>
+                            <span class="badge bg-info-subtle text-info border border-info-subtle">ADINDA JIM v1.0</span>
+                        </div>
+                        <h4 class="fw-bold m-0 mt-1"><i class="bi bi-mortarboard-fill me-2 text-primary"></i>Rangkuman Pedagogik Jurnal KBM</h4>
+                        <small class="text-muted">Membaca pola pembelajaran dan kualitas jurnal tanpa membaca ratusan laporan manual</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4" id="curriculum-jim-body">
+                    <div id="curriculum-jim-loading" class="text-center py-4">
+                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                        <p class="text-muted small">Menghimpun data jurnal terkini...</p>
+                    </div>
+                    <div id="curriculum-jim-content" class="d-none">
+                        <!-- Stat Highlights -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <div class="p-3 border rounded bg-light text-center">
+                                    <div class="text-muted small fw-semibold">Total Jurnal Dianalisis</div>
+                                    <h3 class="fw-bold text-dark m-0" id="curriculum-total-jurnal">0</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-3 border rounded bg-light text-center">
+                                    <div class="text-muted small fw-semibold">Rata-rata Skor Kekayaan Jurnal</div>
+                                    <h3 class="fw-bold text-primary m-0" id="curriculum-avg-score">0 / 10</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Distribusi Kekayaan -->
+                        <div class="card border-0 mb-3 bg-white p-3 shadow-sm border">
+                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-bar-chart-fill text-primary me-2"></i>Distribusi Level Kekayaan Jurnal Guru</h6>
+                            <div class="row g-2 text-center mb-2">
+                                <div class="col-4">
+                                    <div class="p-2 border rounded bg-success-subtle text-success">
+                                        <div class="small fw-semibold">Tinggi (Mode C)</div>
+                                        <div class="fs-5 fw-bold" id="curriculum-pct-tinggi">0%</div>
+                                        <small id="curriculum-count-tinggi" class="text-muted">0 jurnal</small>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="p-2 border rounded bg-warning-subtle text-warning-emphasis">
+                                        <div class="small fw-semibold">Sedang (Mode B)</div>
+                                        <div class="fs-5 fw-bold" id="curriculum-pct-sedang">0%</div>
+                                        <small id="curriculum-count-sedang" class="text-muted">0 jurnal</small>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="p-2 border rounded bg-secondary-subtle text-secondary">
+                                        <div class="small fw-semibold">Rendah (Mode A)</div>
+                                        <div class="fs-5 fw-bold" id="curriculum-pct-rendah">0%</div>
+                                        <small id="curriculum-count-rendah" class="text-muted">0 jurnal</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kata Kunci Dominan Pembelajaran -->
+                        <div class="card border-0 mb-3 bg-white p-3 shadow-sm border">
+                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-chat-square-quote text-info me-2"></i>Kata Kunci Kondisi Pembelajaran yang Paling Sering Muncul</h6>
+                            <div id="curriculum-keywords" class="d-flex flex-wrap gap-2"></div>
+                        </div>
+
+                        <!-- Rekomendasi Kurikulum -->
+                        <div class="p-3 border rounded shadow-sm" style="background-color: #f7faff; border-left: 4px solid #0d6efd !important;">
+                            <h6 class="fw-bold text-primary mb-1"><i class="bi bi-compass-fill me-2"></i>Rekomendasi Kebijakan Kurikulum:</h6>
+                            <p class="small text-dark m-0" id="curriculum-recommendation">-</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
@@ -528,6 +762,8 @@
                 const fotoBtn = jurnal.foto_kegiatan ? 
                     `<button class="btn btn-outline btn-sm py-1 px-2" onclick='showPhotoModal("${jurnal.foto_kegiatan}")'><i class="bi bi-camera"></i> Foto</button>` : '-';
 
+                const aiBtn = `<button class="btn btn-outline-primary btn-sm py-1 px-2" style="font-size:0.78rem;" onclick="showAdminJournalAnalysis(${jurnal.id})" title="Analisis Jurnal JIM AI"><i class="bi bi-cpu-fill me-1"></i>Analisis</button>`;
+
                 const row = document.createElement('tr');
                 row.innerHTML = `
                     <td class="fw-medium">${waktu}</td>
@@ -539,6 +775,7 @@
                     <td class="text-center fw-bold text-warning">${izin}</td>
                     <td class="text-center fw-bold text-danger">${alpha}</td>
                     <td>${fotoBtn}</td>
+                    <td class="text-center">${aiBtn}</td>
                 `;
                 tbody.appendChild(row);
             });
@@ -836,6 +1073,225 @@
         document.getElementById('chat-input')?.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') sendChatMessage();
         });
+
+        // ============================================================
+        // ADINDA JOURNAL INTELLIGENCE MODULE (JIM v1.0) - Admin Logic
+        // ============================================================
+        let currentAdminJimJurnalId = null;
+        let adminJimModalInstance = null;
+        let curriculumModalInstance = null;
+
+        async function showAdminJournalAnalysis(jurnalId, force = false) {
+            currentAdminJimJurnalId = jurnalId;
+            if (!adminJimModalInstance) {
+                adminJimModalInstance = new bootstrap.Modal(document.getElementById('modalJournalAnalysisAdmin'));
+            }
+            adminJimModalInstance.show();
+
+            const loadingEl = document.getElementById('admin-jim-loading');
+            const contentEl = document.getElementById('admin-jim-content');
+            loadingEl.classList.remove('d-none');
+            contentEl.classList.add('d-none');
+
+            try {
+                const res = await fetch(`/api/admin/jurnal/${jurnalId}/analisis${force ? '?force=true' : ''}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error || 'Gagal menganalisis jurnal');
+
+                renderAdminJimAnalysis(result.data, result.jurnal_info);
+                loadingEl.classList.add('d-none');
+                contentEl.classList.remove('d-none');
+            } catch (err) {
+                loadingEl.innerHTML = `
+                    <div class="text-danger py-4">
+                        <i class="bi bi-exclamation-triangle fs-1 d-block mb-2"></i>
+                        <h6 class="fw-bold">Gagal Menganalisis Jurnal</h6>
+                        <p class="small text-muted mb-3">${err.message}</p>
+                        <button class="btn btn-outline-primary btn-sm" onclick="showAdminJournalAnalysis(${jurnalId}, true)">
+                            <i class="bi bi-arrow-repeat me-1"></i>Coba Lagi
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function reanalyzeAdminJournal() {
+            if (currentAdminJimJurnalId) {
+                showAdminJournalAnalysis(currentAdminJimJurnalId, true);
+            }
+        }
+
+        function renderAdminJimAnalysis(data, info) {
+            if (!data) return;
+
+            if (info) {
+                document.getElementById('admin-jim-materi').textContent = info.materi || '-';
+                document.getElementById('admin-jim-mapel').textContent = info.mapel || '-';
+                document.getElementById('admin-jim-meta').textContent = `Guru: ${info.guru || '-'} | Kelas: ${info.kelas || '-'}`;
+            }
+
+            const mode = data.mode || 'pemandu_refleksi';
+            const modeBadge = document.getElementById('admin-jim-badge-mode');
+            if (mode === 'analisis_substantif') {
+                modeBadge.className = 'badge bg-primary';
+                modeBadge.textContent = 'MODE C: ANALISIS SUBSTANTIF';
+            } else if (mode === 'analisis_terbatas') {
+                modeBadge.className = 'badge bg-warning text-dark';
+                modeBadge.textContent = 'MODE B: ANALISIS TERBATAS';
+            } else {
+                modeBadge.className = 'badge bg-success';
+                modeBadge.textContent = 'MODE A: PEMANDU REFLEKSI';
+            }
+
+            document.getElementById('admin-jim-source').textContent = data.source || 'ADINDA JIM';
+
+            const richness = data.richness || { skor: 1, level: 'rendah', alasan: '-' };
+            document.getElementById('admin-jim-score').textContent = `Skor: ${richness.skor}/10 (${richness.level.toUpperCase()})`;
+            document.getElementById('admin-jim-score-bar').style.width = `${richness.skor * 10}%`;
+            document.getElementById('admin-jim-score-reason').textContent = richness.alasan;
+
+            document.getElementById('admin-jim-summary').textContent = data.ringkasan_jurnal || '-';
+
+            const modeAEl = document.getElementById('admin-jim-mode-a');
+            const modeBCEl = document.getElementById('admin-jim-mode-bc');
+            const modeCExtrasEl = document.getElementById('admin-jim-mode-c-extras');
+
+            if (mode === 'pemandu_refleksi') {
+                modeAEl.classList.remove('d-none');
+                modeBCEl.classList.add('d-none');
+
+                const pr = data.pemandu_refleksi || { pertanyaan_pemandu: [], area_belum_tercatat: [] };
+                document.getElementById('admin-jim-guiding-questions').innerHTML = (pr.pertanyaan_pemandu || []).map((q, idx) => `
+                    <div class="p-3 border rounded bg-white shadow-sm d-flex gap-2 align-items-start">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-circle" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;">${idx + 1}</span>
+                        <div class="small text-dark fw-medium" style="line-height:1.5;">${q}</div>
+                    </div>
+                `).join('');
+
+                document.getElementById('admin-jim-unrecorded-areas').innerHTML = (pr.area_belum_tercatat || []).map(a => `
+                    <li>${a}</li>
+                `).join('');
+            } else {
+                modeAEl.classList.add('d-none');
+                modeBCEl.classList.remove('d-none');
+
+                const a = data.analisis || {};
+                document.getElementById('admin-jim-observations').innerHTML = (a.observasi_eksplisit || []).map(obs => `
+                    <li class="mb-1">${obs}</li>
+                `).join('');
+
+                document.getElementById('admin-jim-signals').innerHTML = (a.sinyal_tersirat || []).map(s => {
+                    const conf = s.tingkat_keyakinan === 'tinggi' ? 'bg-success' : (s.tingkat_keyakinan === 'sedang' ? 'bg-warning text-dark' : 'bg-secondary');
+                    return `
+                        <div class="p-2 border rounded bg-light small">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fst-italic text-muted">"${s.kutipan}"</span>
+                                <span class="badge ${conf}" style="font-size:0.65rem;">${s.tingkat_keyakinan || 'sedang'}</span>
+                            </div>
+                            <div class="text-dark">${s.tafsiran}</div>
+                        </div>
+                    `;
+                }).join('') || '<div class="text-muted small fst-italic">Tidak ada sinyal tersirat spesifik.</div>';
+
+                document.getElementById('admin-jim-hypotheses').innerHTML = (a.hipotesis || []).map(h => `
+                    <div class="p-2 border rounded bg-light small">
+                        <div class="mb-1 text-dark">${h.pernyataan}</div>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.65rem;">
+                            <i class="bi bi-clock-history me-1"></i>${h.status || 'perlu_validasi'}
+                        </span>
+                    </div>
+                `).join('') || '<div class="text-muted small fst-italic">Tidak ada hipotesis spesifik.</div>';
+
+                if (mode === 'analisis_substantif') {
+                    modeCExtrasEl.classList.remove('d-none');
+
+                    document.getElementById('admin-jim-topics').innerHTML = (a.topik_utama || []).map(t => {
+                        let catClass = 'bg-primary-subtle text-primary border border-primary-subtle';
+                        if (t.kategori === 'hambatan') catClass = 'bg-danger-subtle text-danger border border-danger-subtle';
+                        else if (t.kategori === 'keberhasilan') catClass = 'bg-success-subtle text-success border border-success-subtle';
+                        else if (t.kategori === 'rencana') catClass = 'bg-info-subtle text-info border border-info-subtle';
+                        return `
+                            <span class="badge ${catClass} px-2 py-1" title="Kutipan: ${t.kutipan_pendukung || '-'}">
+                                ${t.label} (${t.kategori})
+                            </span>
+                        `;
+                    }).join('') || '<span class="text-muted small">Tidak ada topik diekstrak</span>';
+
+                    if (a.sentimen) {
+                        const sLabel = a.sentimen.label || 'netral';
+                        const sColor = sLabel === 'positif' ? 'text-success' : (sLabel === 'negatif' ? 'text-danger' : 'text-secondary');
+                        document.getElementById('admin-jim-sentiment').innerHTML = `
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-bold ${sColor} text-capitalize"><i class="bi bi-heart-pulse me-1"></i>${sLabel}</span>
+                                <span class="badge bg-light text-dark border">Nada: ${a.sentimen.nada_reflektif || '-'}</span>
+                            </div>
+                            <p class="small text-muted mb-0" style="font-size:0.78rem;">${a.sentimen.justifikasi || ''}</p>
+                        `;
+                    }
+
+                    document.getElementById('admin-jim-strengths').innerHTML = (a.kekuatan || []).map(k => `
+                        <li class="mb-1">${k}</li>
+                    `).join('') || '<li>Dokumentasi KBM telah terisi.</li>';
+
+                    document.getElementById('admin-jim-suggestions').innerHTML = (a.saran_konkret || []).map(s => `
+                        <li class="mb-1">${s}</li>
+                    `).join('') || '<li>Pertahankan konsistensi evaluasi KBM.</li>';
+                } else {
+                    modeCExtrasEl.classList.add('d-none');
+                }
+            }
+
+            document.getElementById('admin-jim-limitations').textContent = data.keterbatasan_analisis || '-';
+            document.getElementById('admin-jim-teacher-note').textContent = data.catatan_untuk_guru || '-';
+        }
+
+        async function showCurriculumPedagogicOverview() {
+            if (!curriculumModalInstance) {
+                curriculumModalInstance = new bootstrap.Modal(document.getElementById('modalCurriculumOverview'));
+            }
+            curriculumModalInstance.show();
+
+            const loadingEl = document.getElementById('curriculum-jim-loading');
+            const contentEl = document.getElementById('curriculum-jim-content');
+            loadingEl.classList.remove('d-none');
+            contentEl.classList.add('d-none');
+
+            try {
+                const res = await fetch('/api/admin/jurnal-pedagogik/overview?limit=50', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error || 'Gagal memuat overview');
+
+                const data = result.data;
+                document.getElementById('curriculum-total-jurnal').textContent = data.total_jurnal || 0;
+                document.getElementById('curriculum-avg-score').textContent = `${data.rata_rata_skor || 0} / 10`;
+
+                document.getElementById('curriculum-pct-tinggi').textContent = `${data.persentase?.tinggi || 0}%`;
+                document.getElementById('curriculum-count-tinggi').textContent = `${data.distribusi_level?.tinggi || 0} jurnal`;
+
+                document.getElementById('curriculum-pct-sedang').textContent = `${data.persentase?.sedang || 0}%`;
+                document.getElementById('curriculum-count-sedang').textContent = `${data.distribusi_level?.sedang || 0} jurnal`;
+
+                document.getElementById('curriculum-pct-rendah').textContent = `${data.persentase?.rendah || 0}%`;
+                document.getElementById('curriculum-count-rendah').textContent = `${data.distribusi_level?.rendah || 0} jurnal`;
+
+                document.getElementById('curriculum-keywords').innerHTML = (data.kata_kunci_dominan || []).map(k => `
+                    <span class="badge bg-light text-dark border px-2 py-1 fs-6">
+                        ${k.kata_kunci} <span class="badge bg-primary ms-1">${k.frekuensi}</span>
+                    </span>
+                `).join('') || '<span class="text-muted small">Belum ada kata kunci terpantau</span>';
+
+                document.getElementById('curriculum-recommendation').textContent = data.rekomendasi_kurikulum || '-';
+
+                loadingEl.classList.add('d-none');
+                contentEl.classList.remove('d-none');
+            } catch (err) {
+                loadingEl.innerHTML = `<div class="text-danger py-3"><i class="bi bi-exclamation-triangle me-1"></i>Gagal memuat data: ${err.message}</div>`;
+            }
+        }
     </script>
     <!-- Chatbot Widget HTML -->
     <div class="chat-widget">
