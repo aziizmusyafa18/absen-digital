@@ -20,33 +20,38 @@ router.get('/dashboard', authMiddleware, adminOnly, async (req, res) => {
     console.log('Start of today:', startOfToday);
     console.log('End of today:', endOfToday);
 
-    const jurnalHariIni = await Jurnal.findAll({
-      where: {
-        tanggal: {
-          [Op.between]: [startOfToday, endOfToday]
-        }
-      },
-      include: [
-        {
-          model: Guru,
-          as: 'Guru',
-          attributes: ['nama', 'mapel', 'jam_mulai']
+    // Jalankan query secara paralel untuk efisiensi
+    const [jurnalHariIni, totalGuru, totalSiswa] = await Promise.all([
+      Jurnal.findAll({
+        where: {
+          tanggal: {
+            [Op.between]: [startOfToday, endOfToday]
+          }
         },
-        {
-          model: Kelas,
-          as: 'Kelas',
-          attributes: ['nama']
-        },
-        {
-          model: Absensi,
-          include: [{
-            model: Siswa,
-            attributes: ['nama', 'nis']
-          }]
-        }
-      ],
-      order: [['createdAt', 'DESC']]
-    });
+        include: [
+          {
+            model: Guru,
+            as: 'Guru',
+            attributes: ['nama', 'mapel', 'jam_mulai']
+          },
+          {
+            model: Kelas,
+            as: 'Kelas',
+            attributes: ['nama']
+          },
+          {
+            model: Absensi,
+            include: [{
+              model: Siswa,
+              attributes: ['nama', 'nis']
+            }]
+          }
+        ],
+        order: [['createdAt', 'DESC']]
+      }),
+      Guru.count(),
+      Siswa.count()
+    ]);
 
     console.log('Jurnal found:', jurnalHariIni.length);
 
@@ -67,7 +72,9 @@ router.get('/dashboard', authMiddleware, adminOnly, async (req, res) => {
       jurnal_hari_ini: jurnalHariIni,
       statistik: {
         total_jurnal: totalJurnal,
-        total_siswa_hadir: totalSiswaHadir
+        total_siswa_hadir: totalSiswaHadir,
+        total_guru: totalGuru,
+        total_siswa: totalSiswa
       }
     });
   } catch (error) {

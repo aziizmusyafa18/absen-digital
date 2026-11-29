@@ -8,11 +8,11 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="css/style.css?v=1.2" rel="stylesheet">
+    <link href="css/style.css?v=2" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
-    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
     <div class="app-container">
         <!-- Sidebar -->
         <aside class="sidebar" id="sidebar">
@@ -615,17 +615,59 @@
             import: new bootstrap.Modal(document.getElementById('import-modal'))
         };
 
+        const sidebarEl = document.getElementById('sidebar');
+        const overlayEl = document.getElementById('sidebar-overlay');
+        const mainContentEl = document.querySelector('.main-content');
+
         function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const mainContent = document.querySelector('.main-content');
             const isMobile = window.innerWidth <= 992;
             if (isMobile) {
-                sidebar.classList.toggle('open');
-                document.getElementById('sidebar-overlay').classList.toggle('show');
+                if (sidebarEl.classList.contains('open')) {
+                    closeSidebarMobile();
+                } else {
+                    sidebarEl.classList.add('open');
+                    overlayEl.classList.add('show');
+                    localStorage.setItem('sidebarMobileOpen', 'true');
+                }
             } else {
-                sidebar.classList.toggle('collapsed');
-                mainContent.classList.toggle('expanded');
+                sidebarEl.classList.toggle('collapsed');
+                mainContentEl.classList.toggle('expanded');
+                localStorage.setItem('sidebarCollapsed', sidebarEl.classList.contains('collapsed'));
             }
+        }
+
+        function closeSidebarMobile() {
+            sidebarEl.classList.remove('open');
+            overlayEl.classList.remove('show');
+            localStorage.setItem('sidebarMobileOpen', 'false');
+        }
+
+        // Klik di luar sidebar di HP menutup sidebar; klik di dalam menu atau tombol hamburger tidak menutup
+        document.addEventListener('click', (e) => {
+            if (window.innerWidth > 992) return;
+            if (!sidebarEl.classList.contains('open')) return;
+            if (sidebarEl.contains(e.target)) return;
+            const toggleBtn = e.target.closest('button[onclick*="toggleSidebar"]');
+            if (toggleBtn) return;
+            closeSidebarMobile();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeSidebarMobile();
+        });
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth > 992) closeSidebarMobile();
+        });
+
+        // Restore state layar desktop / HP
+        if (window.innerWidth > 992 && localStorage.getItem('sidebarCollapsed') === 'true') {
+            sidebarEl.classList.add('collapsed');
+            mainContentEl.classList.add('expanded');
+        }
+        if (window.innerWidth <= 992 && localStorage.getItem('sidebarMobileOpen') === 'true') {
+            sidebarEl.classList.add('open');
+            overlayEl.classList.add('show');
         }
 
         function switchTab(tab) {

@@ -8,7 +8,9 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="css/style.css?v=1.2" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="css/style.css?v=2" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/tab-sync.js"></script>
     <style>
@@ -58,7 +60,7 @@
     </style>
 </head>
 <body>
-    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
     <div class="app-container">
         <!-- Sidebar -->
         <aside class="sidebar" id="sidebar">
@@ -178,21 +180,103 @@
                     </div>
                 </div>
 
-                <!-- Recent Activity -->
-                <div class="card">
+                <!-- 1. Attendance Analytics & Trends Section -->
+                <div class="row g-4 mb-4">
+                    <div class="col-lg-8">
+                        <div class="card h-100 mb-0">
+                            <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
+                                <div class="card-title mb-0">
+                                    <i class="bi bi-graph-up-arrow text-primary me-1"></i>
+                                    Analisis Tren Kehadiran Harian
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select form-select-sm" style="width: auto;" id="analytics-filter-period">
+                                        <option value="7">7 Hari Terakhir</option>
+                                        <option value="30">30 Hari Terakhir</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div style="height: 280px; position: relative;">
+                                    <canvas id="attendanceTrendChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card h-100 mb-0">
+                            <div class="card-header border-0 bg-transparent">
+                                <div class="card-title mb-0">
+                                    <i class="bi bi-pie-chart-fill text-success me-1"></i>
+                                    Distribusi Status Kehadiran
+                                </div>
+                            </div>
+                            <div class="card-body d-flex flex-column justify-content-center align-items-center">
+                                <div style="height: 220px; width: 100%; position: relative;">
+                                    <canvas id="attendanceDonutChart"></canvas>
+                                </div>
+                                <div class="mt-3 text-center text-muted small">
+                                    <span><i class="bi bi-circle-fill text-success me-1"></i> Hadir</span> &nbsp;
+                                    <span><i class="bi bi-circle-fill text-warning me-1"></i> Izin/Sakit</span> &nbsp;
+                                    <span><i class="bi bi-circle-fill text-danger me-1"></i> Alpha</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. AI Student Risk Alert Section -->
+                <div class="card mb-4 border-warning" style="border-left: 4px solid var(--warning-color) !important;">
+                    <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
+                        <div class="card-title mb-0 text-dark">
+                            <i class="bi bi-shield-exclamation text-warning me-2"></i>
+                            Peringatan Dini Siswa Berisiko (AI Detection)
+                        </div>
+                        <a href="admin-rekap.html?tab=pola" class="btn btn-warning btn-sm fw-semibold">
+                            <i class="bi bi-arrow-right me-1"></i> Lihat Semua Analisis AI
+                        </a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table-custom mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Nama Siswa</th>
+                                        <th>Kelas</th>
+                                        <th>Tingkat Risiko</th>
+                                        <th>Faktor Penyebab / Pola</th>
+                                        <th>Rekomendasi Tindak Lanjut</th>
+                                        <th class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="risk-alert-tbody">
+                                    <tr>
+                                        <td colspan="6" class="text-center p-4 text-muted">
+                                            <i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i>
+                                            Tidak ada siswa berisiko tinggi terdeteksi hari ini.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Real-time Attendance Activity -->
+                <div class="card mb-4">
                     <div class="card-header border-0 bg-transparent">
-                        <div class="card-title">
-                            <i class="bi bi-broadcast text-danger"></i>
+                        <div class="card-title mb-0">
+                            <i class="bi bi-broadcast text-danger me-1"></i>
                             Aktivitas Absensi Real-time
                         </div>
-                        <div class="d-flex gap-2">
+                        <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-outline-primary btn-sm" onclick="showCurriculumPedagogicOverview()">
                                 <i class="bi bi-cpu-fill me-1"></i> Insight Jurnal (JIM)
                             </button>
                             <button class="btn btn-outline btn-sm" id="btn-enable-late-sound" onclick="enableLateSound()">
                                 <i class="bi bi-volume-up"></i> Aktifkan Suara
                             </button>
-                            <button class="btn btn-outline btn-sm" onclick="loadDashboard()">
+                            <button class="btn btn-outline btn-sm" id="btn-refresh-dashboard" onclick="loadDashboard()">
                                 <i class="bi bi-arrow-clockwise"></i> Refresh
                             </button>
                         </div>
@@ -215,7 +299,7 @@
                             </thead>
                             <tbody id="absen-tbody">
                                 <tr>
-                                    <td colspan="9" class="text-center p-5 text-muted">
+                                    <td colspan="10" class="text-center p-5 text-muted">
                                         <i class="bi bi-inbox fs-1 d-block mb-2"></i>
                                         Memuat data absensi...
                                     </td>
@@ -225,46 +309,78 @@
                     </div>
                 </div>
 
-                <!-- Widget: Antrian Notifikasi AI -->
-                <div class="card mt-4">
+                <!-- 4. Class Attendance Overview Section -->
+                <div class="card mb-4">
                     <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
                         <div class="card-title mb-0">
-                            <i class="bi bi-robot text-warning me-1"></i>
-                            Antrian Notifikasi AI
+                            <i class="bi bi-building-check text-info me-1"></i>
+                            Ringkasan Kehadiran Per Kelas
+                        </div>
+                        <span class="text-muted small">Update Real-time Hari Ini</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table-custom mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Nama Kelas</th>
+                                        <th class="text-center">Total Siswa</th>
+                                        <th class="text-center">Hadir</th>
+                                        <th class="text-center">Izin / Sakit</th>
+                                        <th class="text-center">Alpha</th>
+                                        <th>Persentase Kehadiran</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="class-overview-tbody">
+                                    <tr>
+                                        <td colspan="6" class="text-center p-4 text-muted">
+                                            <i class="bi bi-hourglass-split fs-2 d-block mb-1"></i>
+                                            Memuat ringkasan kelas...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. WhatsApp Notification History & AI Queue -->
+                <div class="card mb-4">
+                    <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
+                        <div class="card-title mb-0">
+                            <i class="bi bi-whatsapp text-success me-1"></i>
+                            Riwayat & Antrian Notifikasi WhatsApp (AI)
                             <span class="badge bg-secondary ms-2" id="badge-antrian">-</span>
                         </div>
                         <div class="d-flex gap-2 flex-wrap">
-                            <a href="admin-rekap.html?tab=pola" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-shield-exclamation text-warning me-1"></i> Deteksi Siswa Berisiko (AI)
-                            </a>
                             <button class="btn btn-outline btn-sm" onclick="loadAntrianNotifikasi()">
                                 <i class="bi bi-arrow-clockwise"></i> Refresh
                             </button>
-                            <button class="btn btn-warning btn-sm" id="btn-trigger-wa" onclick="triggerNotifikasiManual()">
+                            <button class="btn btn-success btn-sm" id="btn-trigger-wa" onclick="triggerNotifikasiManual()">
                                 <i class="bi bi-send-check"></i> Kirim Sekarang
                             </button>
                         </div>
                     </div>
                     <div class="card-body p-0">
                         <div class="px-3 pb-2 pt-1">
-                            <small class="text-muted"><i class="bi bi-clock me-1"></i>Pengiriman otomatis dijadwalkan setiap hari pukul <strong>14:00 WIB</strong> oleh AI. Gunakan tombol "Kirim Sekarang" untuk trigger manual (testing).</small>
+                            <small class="text-muted"><i class="bi bi-clock me-1"></i>Pengiriman otomatis dijadwalkan setiap hari pukul <strong>14:00 WIB</strong> oleh AI. Status terkirim, menunggu, atau gagal tercatat secara transparan.</small>
                         </div>
                         <div class="table-responsive">
-                            <table class="table-custom">
+                            <table class="table-custom mb-0">
                                 <thead>
                                     <tr>
                                         <th>Nama Siswa</th>
                                         <th>NIS</th>
                                         <th>No. HP Ortu</th>
                                         <th>Rincian Absen Hari Ini</th>
-                                        <th class="text-center">Status WA</th>
+                                        <th class="text-center">Status Pengiriman WA</th>
                                     </tr>
                                 </thead>
                                 <tbody id="antrian-tbody">
                                     <tr>
                                         <td colspan="5" class="text-center p-4 text-muted">
                                             <i class="bi bi-hourglass-split fs-2 d-block mb-1"></i>
-                                            Memuat antrian...
+                                            Memuat riwayat antrian...
                                         </td>
                                     </tr>
                                 </tbody>
@@ -603,49 +719,65 @@
         updateAvatarUI(userData.nama, userData.foto);
 
         // Sidebar Mini & Mobile Logic (unified)
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const mainContent = document.querySelector('.main-content');
-            const overlay = document.getElementById('sidebar-overlay');
+        const sidebarEl = document.getElementById('sidebar');
+        const overlayEl = document.getElementById('sidebar-overlay');
+        const mainContentEl = document.querySelector('.main-content');
+
+        window.toggleSidebar = function() {
             const isMobile = window.innerWidth <= 992;
-
             if (isMobile) {
-                const willOpen = !sidebar.classList.contains('open');
-                sidebar.classList.toggle('open', willOpen);
-                if (overlay) overlay.classList.toggle('show', willOpen);
+                if (sidebarEl.classList.contains('open')) {
+                    window.closeSidebarMobile();
+                } else {
+                    sidebarEl.classList.add('open');
+                    overlayEl.classList.add('show');
+                    localStorage.setItem('sidebarMobileOpen', 'true');
+                }
             } else {
-                sidebar.classList.toggle('collapsed');
-                mainContent.classList.toggle('expanded');
-                localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
+                sidebarEl.classList.toggle('collapsed');
+                mainContentEl.classList.toggle('expanded');
+                localStorage.setItem('sidebarCollapsed', sidebarEl.classList.contains('collapsed'));
             }
-        }
+        };
 
-        function closeSidebarMobile() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebar-overlay');
-            sidebar.classList.remove('open');
-            if (overlay) overlay.classList.remove('show');
-        }
+        window.closeSidebarMobile = function() {
+            if (sidebarEl) sidebarEl.classList.remove('open');
+            if (overlayEl) overlayEl.classList.remove('show');
+            localStorage.setItem('sidebarMobileOpen', 'false');
+        };
 
-        // Auto-close mobile sidebar on outside click / Escape / resize to desktop
-        document.addEventListener('click', (e) => {
-            const sidebar = document.getElementById('sidebar');
-            if (!sidebar.classList.contains('open')) return;
-            if (window.innerWidth > 992) return;
-            const toggleBtn = e.target.closest('[onclick*="toggleSidebar"]');
-            if (sidebar.contains(e.target) || toggleBtn) return;
-            closeSidebarMobile();
+        // Klik overlay menutup sidebar di HP
+        overlayEl.addEventListener('click', () => {
+            window.closeSidebarMobile();
         });
+
+        // Klik di luar sidebar di HP menutup sidebar; klik di dalam menu atau tombol hamburger tidak menutup
+        document.addEventListener('click', (e) => {
+            if (window.innerWidth > 992) return;
+            if (!sidebarEl || !sidebarEl.classList.contains('open')) return;
+            if (sidebarEl.contains(e.target)) return;
+            if (overlayEl.contains(e.target)) return; // sudah ditangani oleh overlayEl click
+            const toggleBtn = e.target.closest('button[onclick*="toggleSidebar"]');
+            if (toggleBtn) return;
+            window.closeSidebarMobile();
+        });
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') closeSidebarMobile();
         });
+
         window.addEventListener('resize', () => {
             if (window.innerWidth > 992) closeSidebarMobile();
         });
 
+        // Restore state layar desktop / HP
         if (window.innerWidth > 992 && localStorage.getItem('sidebarCollapsed') === 'true') {
-            document.getElementById('sidebar').classList.add('collapsed');
-            document.querySelector('.main-content').classList.add('expanded');
+            sidebarEl.classList.add('collapsed');
+            mainContentEl.classList.add('expanded');
+        }
+        if (window.innerWidth <= 992 && localStorage.getItem('sidebarMobileOpen') === 'true') {
+            sidebarEl.classList.add('open');
+            overlayEl.classList.add('show');
         }
 
         const now = new Date();
@@ -710,33 +842,6 @@
         });
 
         loadDashboard();
-        loadCounts();
-
-        async function loadDashboard() {
-            try {
-                const response = await fetch('/api/admin/dashboard', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const data = await response.json();
-                updateDashboard(data);
-            } catch (error) {
-                showNotification('Gagal memuat dashboard', 'error');
-            }
-        }
-
-        async function loadCounts() {
-            try {
-                const [guruRes, siswaRes] = await Promise.all([
-                    fetch('/api/admin/guru', { headers: { 'Authorization': `Bearer ${token}` } }),
-                    fetch('/api/admin/siswa', { headers: { 'Authorization': `Bearer ${token}` } })
-                ]);
-                const gurus = await guruRes.json();
-                const siswas = await siswaRes.json();
-                document.getElementById('total-guru').textContent = gurus.length;
-                document.getElementById('total-siswa').textContent = siswas.length;
-                window.allGurus = gurus;
-            } catch (error) {}
-        }
 
         function updateDashboard(data) {
             document.getElementById('total-jurnal').textContent = data.statistik.total_jurnal || 0;
@@ -798,12 +903,307 @@
             return '<span class="badge badge-success">Tepat Waktu</span>';
         }
 
-        function addAbsenToTable(data) {
-            loadDashboard(); // Refresh for simplicity and consistency
+        // Global Chart instances
+        let trendChartInstance = null;
+        let donutChartInstance = null;
+
+        async function loadDashboard() {
+            const btn = document.getElementById('btn-refresh-dashboard');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memuat...'; }
+            try {
+                const res = await fetch('/api/admin/dashboard', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (res.status === 401 || res.status === 403) {
+                    window.location.href = 'login.html';
+                    return;
+                }
+                const data = await res.json();
+
+                // Update Stats
+                document.getElementById('total-jurnal').textContent = data.statistik?.total_jurnal || 0;
+                document.getElementById('total-siswa-hadir').textContent = data.statistik?.total_siswa_hadir || 0;
+                if (data.statistik?.total_guru !== undefined) {
+                    document.getElementById('total-guru').textContent = data.statistik.total_guru;
+                }
+                if (data.statistik?.total_siswa !== undefined) {
+                    document.getElementById('total-siswa').textContent = data.statistik.total_siswa;
+                }
+
+                // Render Jurnal Table
+                const tbody = document.getElementById('absen-tbody');
+                const jurnals = data.jurnal_hari_ini || [];
+
+                if (jurnals.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="10" class="text-center p-5 text-muted"><i class="bi bi-inbox fs-1 d-block mb-2"></i>Belum ada aktivitas absensi tercatat hari ini.</td></tr>`;
+                } else {
+                    tbody.innerHTML = jurnals.map(j => {
+                        const hadirCount = j.Absensis ? j.Absensis.filter(a => a.status === 'hadir').length : 0;
+                        const izinCount = j.Absensis ? j.Absensis.filter(a => a.status === 'izin').length : 0;
+                        const alpaCount = j.Absensis ? j.Absensis.filter(a => a.status === 'tanpa_ket').length : 0;
+                        const timeStr = new Date(j.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+                        const fotoTag = j.foto ? `<a href="${j.foto}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"><i class="bi bi-image me-1"></i>Lihat</a>` : '<span class="text-muted small">-</span>';
+                        
+                        let badgeStatus = '<span class="badge badge-success">Tepat Waktu</span>';
+                        if (j.status_masuk === 'terlambat' || j.terlambat) {
+                            badgeStatus = '<span class="badge badge-danger">Terlambat</span>';
+                        }
+
+                        return `
+                            <tr>
+                                <td class="fw-semibold text-nowrap"><i class="bi bi-clock me-1 text-muted"></i>${timeStr}</td>
+                                <td>${j.Guru ? j.Guru.nama : '-'}</td>
+                                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">${j.Kelas ? j.Kelas.nama : '-'}</span></td>
+                                <td class="text-muted">${j.Guru ? (j.Guru.mapel || j.materi || '-') : (j.materi || '-')}</td>
+                                <td>${badgeStatus}</td>
+                                <td class="text-center"><span class="badge badge-success">${hadirCount}</span></td>
+                                <td class="text-center"><span class="badge badge-warning">${izinCount}</span></td>
+                                <td class="text-center"><span class="badge badge-danger">${alpaCount}</span></td>
+                                <td>${fotoTag}</td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="showAdminJournalAnalysis(${j.id})">
+                                        <i class="bi bi-cpu-fill me-1"></i> Analisis AI
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+
+                // Render Attendance Charts & Analytics
+                renderAttendanceAnalytics(jurnals);
+                renderClassOverview(jurnals);
+                renderRiskAlerts(jurnals);
+
+            } catch (err) {
+                console.error('Error loading dashboard:', err);
+                showNotification('Gagal memuat dashboard: ' + err.message, 'error');
+            } finally {
+                const btn = document.getElementById('btn-refresh-dashboard');
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh'; }
+            }
         }
 
-        function updateStats(data) {
-            loadDashboard();
+        function renderAttendanceAnalytics(jurnals) {
+            // Calculate status breakdown for donut chart
+            let totalHadir = 0;
+            let totalIzin = 0;
+            let totalAlpha = 0;
+
+            jurnals.forEach(j => {
+                if (j.Absensis) {
+                    totalHadir += j.Absensis.filter(a => a.status === 'hadir').length;
+                    totalIzin += j.Absensis.filter(a => a.status === 'izin').length;
+                    totalAlpha += j.Absensis.filter(a => a.status === 'tanpa_ket').length;
+                }
+            });
+
+            // Donut Chart - ambil container dulu, baru cek data
+            const donutContainer = document.getElementById('attendanceDonutChart').parentElement;
+            if (donutChartInstance) { donutChartInstance.destroy(); donutChartInstance = null; }
+
+            if (totalHadir === 0 && totalIzin === 0 && totalAlpha === 0) {
+                donutContainer.innerHTML = `<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-1 d-block mb-2"></i>Belum ada data distribusi absensi.</div>`;
+            } else {
+                // Reset canvas baru agar context tidak stale
+                donutContainer.innerHTML = '<canvas id="attendanceDonutChart"></canvas>';
+                const newDonutCtx = document.getElementById('attendanceDonutChart').getContext('2d');
+                donutChartInstance = new Chart(newDonutCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Hadir', 'Izin', 'Tanpa Keterangan'],
+                        datasets: [{
+                            data: [totalHadir, totalIzin, totalAlpha],
+                            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const label = ctx.label || '';
+                                        const val = ctx.parsed || 0;
+                                        const total = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                        const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                                        return `${label}: ${val} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+        // Trend Chart (7 days - real data from jurnal)
+            const trendContainer = document.getElementById('attendanceTrendChart').parentElement;
+
+            const trendLabels = [];
+            const trendValues = [];
+            const today = new Date();
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(today);
+                d.setDate(today.getDate() - i);
+                const dStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+                const label = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' });
+                trendLabels.push(label);
+
+                // Count hadir for this day from jurnals data - bandingkan tanggal lokal (YYYY-MM-DD)
+                let dayHadir = 0;
+                jurnals.forEach(j => {
+                    const jDate = new Date(j.tanggal);
+                    const jStr = `${jDate.getFullYear()}-${String(jDate.getMonth()+1).padStart(2,'0')}-${String(jDate.getDate()).padStart(2,'0')}`;
+                    if (jStr === dStr) {
+                        dayHadir += j.Absensis ? j.Absensis.filter(a => a.status === 'hadir').length : 0;
+                    }
+                });
+                trendValues.push(dayHadir);
+            }
+
+            const allZero = trendValues.every(v => v === 0);
+            if (trendChartInstance) { trendChartInstance.destroy(); trendChartInstance = null; }
+            if (allZero) {
+                trendContainer.innerHTML = `<div class="text-center text-muted py-5"><i class="bi bi-graph-down fs-1 d-block mb-2"></i>Belum ada data tren kehadiran 7 hari terakhir.</div>`;
+            } else {
+                trendContainer.innerHTML = '<canvas id="attendanceTrendChart"></canvas>';
+                const newTrendCtx = document.getElementById('attendanceTrendChart').getContext('2d');
+                trendChartInstance = new Chart(newTrendCtx, {
+                    type: 'line',
+                    data: {
+                        labels: trendLabels,
+                        datasets: [{
+                            label: 'Siswa Hadir per Hari',
+                            data: trendValues,
+                            borderColor: '#1e3a8a',
+                            backgroundColor: 'rgba(30, 58, 138, 0.08)',
+                            fill: true,
+                            tension: 0.35,
+                            pointBackgroundColor: '#2563eb',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 2,
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const val = ctx.parsed.y;
+                                        return `${val} siswa hadir`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                min: 0,
+                                grid: { color: '#f1f5f9' },
+                                title: { display: true, text: 'Jumlah Siswa' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function renderClassOverview(jurnals) {
+            const tbody = document.getElementById('class-overview-tbody');
+            const classMap = {};
+
+            jurnals.forEach(j => {
+                const className = j.Kelas ? j.Kelas.nama : 'Kelas Umum';
+                if (!classMap[className]) {
+                    classMap[className] = { nama: className, hadir: 0, izin: 0, alpha: 0, total: 0 };
+                }
+                if (j.Absensis) {
+                    j.Absensis.forEach(a => {
+                        classMap[className].total++;
+                        if (a.status === 'hadir') classMap[className].hadir++;
+                        else if (a.status === 'izin') classMap[className].izin++;
+                        else if (a.status === 'tanpa_ket') classMap[className].alpha++;
+                    });
+                }
+            });
+
+            const classes = Object.values(classMap);
+            if (classes.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-muted">Belum ada rekap kelas hari ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = classes.map(c => {
+                const pct = c.total > 0 ? Math.round((c.hadir / c.total) * 100) : 0;
+                return `
+                    <tr>
+                        <td class="fw-semibold">${c.nama}</td>
+                        <td class="text-center">${c.total}</td>
+                        <td class="text-center"><span class="badge badge-success">${c.hadir}</span></td>
+                        <td class="text-center"><span class="badge badge-warning">${c.izin}</span></td>
+                        <td class="text-center"><span class="badge badge-danger">${c.alpha}</span></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: 8px; border-radius: 4px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: ${pct}%" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                <span class="small fw-bold text-muted">${pct}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderRiskAlerts(jurnals) {
+            const tbody = document.getElementById('risk-alert-tbody');
+            // Collect students with tanpa_ket or izin
+            const risks = [];
+            jurnals.forEach(j => {
+                if (j.Absensis) {
+                    j.Absensis.forEach(a => {
+                        if (a.status === 'tanpa_ket' || a.status === 'izin') {
+                            risks.push({
+                                siswa: a.Siswa ? a.Siswa.nama : 'Siswa',
+                                kelas: j.Kelas ? j.Kelas.nama : '-',
+                                status: a.status,
+                                mapel: j.Guru ? j.Guru.mapel : 'Umum'
+                            });
+                        }
+                    });
+                }
+            });
+
+            if (risks.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-muted"><i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i>Tidak ada siswa berisiko tinggi terdeteksi hari ini.</td></tr>`;
+                return;
+            }
+
+            // Deduplicate or take top 5
+            const uniqueRisks = risks.slice(0, 5);
+            tbody.innerHTML = uniqueRisks.map(r => `
+                <tr>
+                    <td class="fw-semibold">${r.siswa}</td>
+                    <td><span class="badge bg-primary-subtle text-primary">${r.kelas}</span></td>
+                    <td><span class="badge bg-danger-subtle text-danger border border-danger-subtle">Tinggi (AI Alert)</span></td>
+                    <td class="text-muted">Absen ${r.status} pada mata pelajaran ${r.mapel}</td>
+                    <td><span class="text-primary small fw-semibold">Hubungi orang tua / Wali kelas</span></td>
+                    <td class="text-center">
+                        <a href="admin-rekap.html?tab=pola" class="btn btn-sm btn-outline-warning py-0 px-2"><i class="bi bi-eye"></i> Detail</a>
+                    </td>
+                </tr>
+            `).join('');
         }
 
         function previewProfilePhoto(input) {
@@ -897,7 +1297,7 @@
                 badge.className = data.total_siswa_bermasalah > 0 ? 'badge bg-danger ms-2' : 'badge bg-secondary ms-2';
 
                 if (!data.antrian || data.antrian.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-muted"><i class="bi bi-check-circle text-success fs-2 d-block mb-1"></i>Tidak ada siswa bermasalah hari ini.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-muted"><i class="bi bi-check-circle text-success fs-2 d-block mb-1"></i>Belum ada notifikasi yang perlu dikirim hari ini.</td></tr>`;
                     return;
                 }
 
