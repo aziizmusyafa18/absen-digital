@@ -14,12 +14,66 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/tab-sync.js"></script>
     <style>
-        /* Chatbot Widget */
-        .chat-widget { position: fixed; bottom: 20px; right: 20px; z-index: 1050; font-family: inherit; }
-        .chat-toggle { width: 60px; height: 60px; border-radius: 50%; background: var(--primary-color, #0d6efd); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: none; }
-        .chat-toggle:hover { opacity: 0.9; }
-        .chat-badge { position: absolute; top: 6px; right: 6px; background: #dc3545; color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: 0.7rem; display: none; align-items: center; justify-content: center; font-weight: bold; }
-        .chat-window { position: absolute; bottom: 80px; right: 0; width: 380px; height: 520px; background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); display: none; flex-direction: column; overflow: hidden; border: 1px solid #dee2e6; }
+        /* Chatbot Widget - Responsive & Non-blocking */
+        .chat-widget { 
+            position: fixed; 
+            bottom: 90px; /* ✅ Above bottom nav (72px + 18px gap) */
+            right: 20px; 
+            z-index: 1001; /* ✅ Below bottom nav (1002) */
+            font-family: inherit; 
+        }
+        
+        .chat-toggle { 
+            width: 56px; /* ✅ Smaller size */
+            height: 56px; 
+            border-radius: 50%; 
+            background: var(--primary-color, #0d6efd); 
+            color: #fff; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25); 
+            border: none; 
+            transition: all 0.3s ease;
+        }
+        
+        .chat-toggle:hover { 
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.35); 
+        }
+        
+        .chat-badge { 
+            position: absolute; 
+            top: 4px; 
+            right: 4px; 
+            background: #dc3545; 
+            color: #fff; 
+            border-radius: 50%; 
+            width: 20px; 
+            height: 20px; 
+            font-size: 0.65rem; 
+            display: none; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: bold; 
+        }
+        
+        .chat-window { 
+            position: absolute; 
+            bottom: 70px; /* ✅ Above toggle button */
+            right: 0; 
+            width: 380px; 
+            height: 500px; 
+            background: #fff; 
+            border-radius: 12px; 
+            box-shadow: 0 6px 24px rgba(0,0,0,0.25); 
+            display: none; 
+            flex-direction: column; 
+            overflow: hidden; 
+            border: 1px solid #dee2e6; 
+        }
+        
         .chat-window.show { display: flex; }
         .chat-header { background: var(--primary-color, #0d6efd); color: #fff; padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: center; }
         .chat-header span { font-weight: 600; font-size: 1rem; }
@@ -36,25 +90,34 @@
         .chat-send:hover { opacity: 0.9; }
         .chat-send:disabled { opacity: 0.6; cursor: not-allowed; }
         .chat-placeholder { text-align: center; color: #6c757d; font-size: 0.85rem; margin-top: 2rem; }
-        @media (max-width: 576px) {
+        
+        @media (max-width: 992px) {
+            /* ✅ Mobile: Position above bottom nav */
             .chat-widget {
-                bottom: 0; right: 0; left: 0; top: 0;
-                pointer-events: none;
+                bottom: 90px; /* Above bottom nav (72px + 18px gap) */
+                right: 16px;
             }
+            
             .chat-toggle {
-                position: fixed;
-                bottom: 20px; right: 20px;
-                pointer-events: all;
+                width: 52px;
+                height: 52px;
             }
+            
             .chat-window {
                 position: fixed;
-                bottom: 90px;
-                left: 12px; right: 12px;
+                bottom: 160px; /* Above toggle + bottom nav */
+                left: 12px;
+                right: 12px;
                 width: auto;
-                height: 60vh;
-                max-height: calc(100vh - 120px);
+                height: 50vh;
+                max-height: 400px;
                 border-radius: 12px;
-                pointer-events: all;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .chat-window {
+                max-height: 380px;
             }
         }
     </style>
@@ -126,7 +189,7 @@
             <!-- Top Bar -->
             <header class="top-bar">
                 <div class="d-flex align-items-center gap-3">
-                    <button class="btn btn-outline" onclick="toggleSidebar()">
+                    <button class="btn btn-outline sidebar-toggle-btn d-lg-flex d-none" id="sidebar-toggle-btn" aria-expanded="false" aria-controls="sidebar" aria-label="Toggle sidebar">
                         <i class="bi bi-list"></i>
                     </button>
                     <div class="page-info">
@@ -139,7 +202,7 @@
                         <div class="fw-bold" id="user-name">Admin</div>
                         <small class="text-muted">Administrator</small>
                     </div>
-                    <div class="stat-icon primary m-0" id="user-avatar" style="width:40px;height:40px;font-size:1rem;font-weight:700;overflow:hidden;">
+                    <div class="stat-icon primary m-0" id="user-avatar" style="width:40px;height:40px;font-size:1rem;font-weight:700;overflow:hidden;border-radius:50%;">
                         <span id="user-avatar-initial">A</span>
                         <img id="user-avatar-img" src="" alt="Profile" class="d-none" style="width:100%;height:100%;object-fit:cover;">
                     </div>
@@ -490,10 +553,14 @@
                         <!-- Mode A: Pemandu Refleksi -->
                         <div id="admin-jim-mode-a" class="d-none mb-3">
                             <div class="alert alert-success border-0 shadow-sm mb-3">
-                                <h6 class="fw-bold text-success mb-1"><i class="bi bi-lightbulb-fill me-2"></i>Pertanyaan Pemandu Reflektif (Mode A)</h6>
-                                <p class="small mb-0">Jurnal ini hanya memuat materi pelajaran tanpa catatan kondisi kelas. Analisis kualitas pembelajaran belum dapat dilakukan.</p>
+                                <h6 class="fw-bold text-success mb-1"><i class="bi bi-lightbulb-fill me-2"></i>Pemandu Refleksi &amp; Ide Kelas Seru (Mode A)</h6>
+                                <p class="small mb-0">Catatan kondisi kelas masih singkat/minim. Berikut pertanyaan pemandu refleksi serta saran aktivitas agar suasana kelas lebih seru dan efektif:</p>
                             </div>
                             <div id="admin-jim-guiding-questions" class="d-flex flex-column gap-2 mb-3"></div>
+                            <div class="p-3 border rounded mb-3 shadow-sm" style="background-color: #f4f9ff; border-left: 4px solid #0d6efd !important;">
+                                <h6 class="fw-bold text-primary small mb-2"><i class="bi bi-controller me-2"></i>Ide &amp; Saran Membuat Suasana Kelas Lebih Seru:</h6>
+                                <ul class="small text-dark mb-0 ps-3 d-flex flex-column gap-1" id="admin-jim-fun-suggestions"></ul>
+                            </div>
                             <div class="card border-0 bg-light p-3">
                                 <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-pin-angle me-2"></i>Aspek Belum Tercatat oleh Guru:</h6>
                                 <ul class="small text-muted mb-0 ps-3" id="admin-jim-unrecorded-areas"></ul>
@@ -681,14 +748,12 @@
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/auth-utils.js"></script>
 
     <script>
-        const token = localStorage.getItem('token');
-        const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-
-        if (!token || userData.role !== 'admin') {
-            window.location.href = 'index.html';
-        }
+        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { token: '', userData: {} };
+        const token = authSession.token;
+        const userData = authSession.userData;
 
         document.getElementById('user-name').textContent = userData.nama || 'Admin';
         
@@ -915,7 +980,7 @@
                     headers: { 'Authorization': 'Bearer ' + token }
                 });
                 if (res.status === 401 || res.status === 403) {
-                    window.location.href = 'login.html';
+                    AuthUtils.redirectToLogin('login.html');
                     return;
                 }
                 const data = await res.json();
@@ -1417,9 +1482,10 @@
             const text = input.value.trim();
             if (!text) return;
 
-            const token = localStorage.getItem('token');
-            if (!token) {
-                addChatMessage('Silakan login terlebih dahulu', 'ai');
+            const activeToken = AuthUtils.getValidToken();
+            if (!activeToken) {
+                addChatMessage('Sesi login Anda telah berakhir. Mengalihkan ke halaman login...', 'ai');
+                setTimeout(() => AuthUtils.redirectToLogin('login.html'), 1000);
                 return;
             }
 
@@ -1439,7 +1505,7 @@
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${token}`,
+                        'Authorization': `Bearer ${activeToken}`,
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(body)
@@ -1457,8 +1523,13 @@
                         document.getElementById('chat-badge').style.display = 'flex';
                     }
                 } else {
-                    const err = await res.json();
-                    addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
+                    const err = await res.json().catch(() => ({}));
+                    if (res.status === 401) {
+                        addChatMessage('Sesi login Anda tidak valid atau telah berakhir. Mengalihkan ke halaman login...', 'ai');
+                        setTimeout(() => AuthUtils.redirectToLogin('login.html'), 1000);
+                    } else {
+                        addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
+                    }
                 }
             } catch (e) {
                 const loadingEl = document.getElementById('chat-loading');
@@ -1562,13 +1633,17 @@
                 modeAEl.classList.remove('d-none');
                 modeBCEl.classList.add('d-none');
 
-                const pr = data.pemandu_refleksi || { pertanyaan_pemandu: [], area_belum_tercatat: [] };
+                const pr = data.pemandu_refleksi || { pertanyaan_pemandu: [], saran_suasana_kelas: [], area_belum_tercatat: [] };
                 document.getElementById('admin-jim-guiding-questions').innerHTML = (pr.pertanyaan_pemandu || []).map((q, idx) => `
                     <div class="p-3 border rounded bg-white shadow-sm d-flex gap-2 align-items-start">
                         <span class="badge bg-success-subtle text-success border border-success-subtle rounded-circle" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;">${idx + 1}</span>
                         <div class="small text-dark fw-medium" style="line-height:1.5;">${q}</div>
                     </div>
                 `).join('');
+
+                document.getElementById('admin-jim-fun-suggestions').innerHTML = (pr.saran_suasana_kelas || []).map(s => `
+                    <li>${s}</li>
+                `).join('') || '<li class="text-muted fst-italic">Klik "Analisis Ulang (AI)" untuk memuat saran suasana kelas seru.</li>';
 
                 document.getElementById('admin-jim-unrecorded-areas').innerHTML = (pr.area_belum_tercatat || []).map(a => `
                     <li>${a}</li>
@@ -1693,6 +1768,35 @@
             }
         }
     </script>
+    
+    <!-- Mobile Bottom Navigation -->
+    <nav class="admin-mobile-nav" aria-label="Navigasi cepat panel admin">
+        <a href="admin.html" class="admin-mobile-nav-btn active" aria-current="page">
+            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+            <span>Dashboard</span>
+        </a>
+        <a href="admin-master-data.html" class="admin-mobile-nav-btn">
+            <i class="bi bi-database" aria-hidden="true"></i>
+            <span>Master Data</span>
+        </a>
+        <a href="admin-rekap.html" class="admin-mobile-nav-btn">
+            <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+            <span>Rekap</span>
+        </a>
+        <a href="admin-whatsapp.html" class="admin-mobile-nav-btn">
+            <i class="bi bi-whatsapp" aria-hidden="true"></i>
+            <span>WA Status</span>
+        </a>
+        <button type="button" class="admin-mobile-nav-btn" data-bs-toggle="modal" data-bs-target="#profileModal">
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
+            <span>Akun</span>
+        </button>
+        <button type="button" class="admin-mobile-nav-btn" onclick="logout()">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+            <span>Logout</span>
+        </button>
+    </nav>
+    
     <!-- Chatbot Widget HTML -->
     <div class="chat-widget">
         <button class="chat-toggle" id="chat-toggle" onclick="toggleChat()" title="Buka Asisten AI">

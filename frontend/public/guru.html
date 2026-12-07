@@ -3,33 +3,72 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ADINDA - Panel Guru</title>
-    <!-- Bootstrap 5 CSS -->
+    <title>ADINDA - Workspace Guru</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="css/style.css?v=1.5" rel="stylesheet">
-    <script src="/socket.io/socket.io.js"></script>
+    <link href="css/style.css?v=2.2" rel="stylesheet">
+    <script src="/socket.io/socket.io.js" defer></script>
     <style>
-        .nav-tabs-modern { border: none; gap: 0.5rem; margin-bottom: 1.5rem; background: var(--bg-alt); padding: 0.4rem; border-radius: var(--radius-lg); flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .nav-tabs-modern::-webkit-scrollbar { height: 0; }
-        .nav-tabs-modern .nav-link { border: none; border-radius: var(--radius-md); color: var(--text-muted); font-weight: 600; padding: 0.75rem 1.25rem; white-space: nowrap; flex-shrink: 0; }
-        .nav-tabs-modern .nav-link.active { background: var(--bg-surface); color: var(--primary-color); box-shadow: var(--shadow-sm); }
-        .camera-box { background: var(--primary-dark); border-radius: var(--radius-lg); position: relative; overflow: hidden; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; color: #fff; }
-        .camera-box video, .camera-box img { width: 100%; height: 100%; object-fit: cover; }
-        .camera-overlay { position: absolute; bottom: 1.5rem; left: 0; right: 0; display: flex; justify-content: center; gap: 1rem; z-index: 10; }
-        .siswa-card { display: flex; align-items: center; justify-content: space-between; padding: 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); margin-bottom: 0.75rem; background: var(--bg-surface); gap: 0.75rem; }
-        .siswa-card .fw-bold { word-break: break-word; }
-        @media (max-width: 576px) {
-            .camera-box { aspect-ratio: 3/4; }
+        /* Chatbot Widget - Responsive & Non-blocking */
+        .chat-widget { 
+            position: fixed; 
+            bottom: 90px; /* Above bottom nav (72px + 18px gap) */
+            right: 20px; 
+            z-index: 1001; /* Below bottom nav (1002) */
+            font-family: inherit; 
         }
-
-        /* Chatbot Widget */
-        .chat-widget { position: fixed; bottom: 20px; right: 20px; z-index: 1050; font-family: inherit; }
-        .chat-toggle { width: 60px; height: 60px; border-radius: 50%; background: var(--primary-color, #0d6efd); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: none; }
-        .chat-toggle:hover { opacity: 0.9; }
-        .chat-badge { position: absolute; top: 6px; right: 6px; background: #dc3545; color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: 0.7rem; display: none; align-items: center; justify-content: center; font-weight: bold; }
-        .chat-window { position: absolute; bottom: 80px; right: 0; width: 380px; height: 520px; background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); display: none; flex-direction: column; overflow: hidden; border: 1px solid #dee2e6; }
+        
+        .chat-toggle { 
+            width: 56px; 
+            height: 56px; 
+            border-radius: 50%; 
+            background: var(--primary-color, #0d6efd); 
+            color: #fff; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25); 
+            border: none; 
+            transition: all 0.3s ease;
+        }
+        
+        .chat-toggle:hover { 
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.35); 
+        }
+        
+        .chat-badge { 
+            position: absolute; 
+            top: 4px; 
+            right: 4px; 
+            background: #dc3545; 
+            color: #fff; 
+            border-radius: 50%; 
+            width: 20px; 
+            height: 20px; 
+            font-size: 0.65rem; 
+            display: none; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: bold; 
+        }
+        
+        .chat-window { 
+            position: absolute; 
+            bottom: 70px; 
+            right: 0; 
+            width: 380px; 
+            height: 500px; 
+            background: #fff; 
+            border-radius: 12px; 
+            box-shadow: 0 6px 24px rgba(0,0,0,0.25); 
+            display: none; 
+            flex-direction: column; 
+            overflow: hidden; 
+            border: 1px solid #dee2e6; 
+        }
+        
         .chat-window.show { display: flex; }
         .chat-header { background: var(--primary-color, #0d6efd); color: #fff; padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: center; }
         .chat-header span { font-weight: 600; font-size: 1rem; }
@@ -46,262 +85,534 @@
         .chat-send:hover { opacity: 0.9; }
         .chat-send:disabled { opacity: 0.6; cursor: not-allowed; }
         .chat-placeholder { text-align: center; color: #6c757d; font-size: 0.85rem; margin-top: 2rem; }
-        @media (max-width: 576px) {
+        
+        @media (max-width: 992px) {
+            /* Mobile: Position above bottom nav */
             .chat-widget {
-                bottom: 0; right: 0; left: 0; top: 0;
-                pointer-events: none;
+                bottom: 90px; /* Above bottom nav (72px + 18px gap) */
+                right: 16px;
             }
+            
             .chat-toggle {
-                position: fixed;
-                bottom: 20px; right: 20px;
-                pointer-events: all;
+                width: 52px;
+                height: 52px;
             }
+            
             .chat-window {
                 position: fixed;
-                bottom: 90px;
-                left: 12px; right: 12px;
+                bottom: 160px; /* Above toggle + bottom nav */
+                left: 12px;
+                right: 12px;
                 width: auto;
-                height: 60vh;
-                max-height: calc(100vh - 120px);
+                height: 50vh;
+                max-height: 400px;
                 border-radius: 12px;
-                pointer-events: all;
             }
         }
     </style>
 </head>
-<body class="bg-main">
-    <div class="app-container flex-column">
-        <!-- Top Header -->
-        <header class="top-bar border-0 shadow-sm" style="position: sticky; width: 100%; margin: 0; left: 0;">
-            <div class="d-flex align-items-center gap-3">
-                <div class="sidebar-logo" style="background: transparent;">
-                    <img src="img/logo.png" alt="Logo" style="width: 100%; height: 100%; object-fit: contain;">
+<body class="bg-main guru-shell">
+    <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
+    <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar" aria-label="Navigasi Panel Guru">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <img src="img/logo.png" alt="Logo ADINDA" width="44" height="44" style="width: 100%; height: 100%; object-fit: contain;">
                 </div>
-                <div class="page-info">
-                    <h5 class="fw-bold m-0 guru-top-title">ADINDA - Panel Guru</h5>
-                    <p id="current-date" class="small text-muted guru-top-subtitle">Memuat...</p>
+                <div class="sidebar-brand text-white">
+                    <span class="sidebar-brand-title">ADINDA</span>
+                    <small class="sidebar-brand-sub">Workspace Guru</small>
                 </div>
             </div>
-            <div class="user-profile d-flex align-items-center gap-3">
-                <div class="text-end d-none d-sm-block">
-                    <div class="fw-bold" id="user-name">Guru</div>
-                    <small class="text-muted" id="user-role">Pengajar</small>
-                </div>
-                <div id="user-avatar-container" class="stat-icon primary m-0" style="width:44px;height:44px;font-size:1.1rem;font-weight:800; cursor: pointer; overflow: hidden;" data-bs-toggle="modal" data-bs-target="#accountModal" title="Akun saya">
-                    <span id="user-avatar-initial">G</span>
-                    <img id="user-avatar-img" src="" alt="Profile" class="d-none" style="width: 100%; height: 100%; object-fit: cover;">
-                </div>
-            </div>
-        </header>
 
-        <!-- Main Content -->
-        <div class="guru-container page-scrollable p-3 p-md-4">
-            <!-- Tab Navigation -->
-            <ul class="nav nav-tabs nav-tabs-modern" id="mainTabs" role="tablist">
-                <li class="nav-item flex-grow-1 text-center">
-                    <button class="nav-link active w-100" id="absen-tab" data-bs-toggle="tab" data-bs-target="#absen-panel"><i class="bi bi-pencil-square me-2"></i><span class="d-none d-sm-inline">Absensi &amp; Jurnal</span><span class="d-sm-none">Absensi</span></button>
-                </li>
-                <li class="nav-item flex-grow-1 text-center">
-                    <button class="nav-link w-100" id="nilai-tab" data-bs-toggle="tab" data-bs-target="#nilai-panel"><i class="bi bi-journal-check me-2"></i><span class="d-none d-sm-inline">Input Nilai</span><span class="d-sm-none">Nilai</span></button>
-                </li>
-                <li class="nav-item flex-grow-1 text-center">
-                    <button class="nav-link w-100" id="pola-tab" data-bs-toggle="tab" data-bs-target="#pola-panel"><i class="bi bi-shield-exclamation me-2 text-warning"></i><span class="d-none d-sm-inline">Siswa Berisiko AI</span><span class="d-sm-none">Berisiko</span></button>
-                </li>
-            </ul>
+            <nav class="sidebar-nav" aria-label="Menu utama guru">
+                <div class="nav-label">Ruang Kerja</div>
+                <div class="nav-item">
+                    <button type="button" class="nav-link active" data-view="workspace" aria-current="page" title="Ringkasan Kerja">
+                        <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                        <span>Ringkasan Kerja</span>
+                    </button>
+                </div>
+                <div class="nav-item">
+                    <button type="button" class="nav-link" data-view="absen" title="Absensi dan Jurnal">
+                        <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+                        <span>Absensi &amp; Jurnal</span>
+                    </button>
+                </div>
+                <div class="nav-item">
+                    <button type="button" class="nav-link" data-view="nilai" title="Input dan Rekap Nilai">
+                        <i class="bi bi-journal-text" aria-hidden="true"></i>
+                        <span>Input &amp; Rekap Nilai</span>
+                    </button>
+                </div>
+                <div class="nav-item">
+                    <button type="button" class="nav-link" data-view="pola" title="Siswa Berisiko AI">
+                        <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+                        <span>Siswa Berisiko</span>
+                    </button>
+                </div>
 
-            <div class="tab-content">
-                <!-- Absensi Panel -->
-                <div class="tab-pane fade show active" id="absen-panel">
-                    <div class="card mb-3 border-0 shadow-sm">
-                        <div class="card-header bg-transparent border-0 pb-0">
-                            <label class="form-label fw-semibold small text-muted">Pilih Kelas Mengajar</label>
+                <div class="nav-label">Akun</div>
+                <div class="nav-item">
+                    <button type="button" class="nav-link" data-bs-toggle="modal" data-bs-target="#profileModal" title="Edit Profil">
+                        <i class="bi bi-person-gear" aria-hidden="true"></i>
+                        <span>Edit Profil</span>
+                    </button>
+                </div>
+                <div class="nav-item">
+                    <button type="button" class="nav-link" id="sidebar-logout-btn" title="Keluar dari sistem">
+                        <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            </nav>
+        </aside>
+
+        <main class="main-content" id="main-content" tabindex="-1">
+            <header class="top-bar">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <button type="button" class="btn btn-outline sidebar-toggle-btn d-lg-flex d-none" id="sidebar-toggle-btn" aria-expanded="false" aria-controls="sidebar" aria-label="Buka atau tutup menu navigasi">
+                        <i class="bi bi-list" aria-hidden="true"></i>
+                        <span class="d-lg-none">Menu</span>
+                    </button>
+                    <div class="page-info min-w-0">
+                        <h1 class="guru-page-heading text-truncate" id="workspace-page-title">Ringkasan Kerja</h1>
+                        <p id="current-date" class="guru-page-subtitle text-truncate">Memuat tanggal...</p>
+                    </div>
+                </div>
+
+                <div class="user-profile d-flex align-items-center gap-3">
+                    <div class="text-end d-none d-sm-block">
+                        <div class="fw-bold" id="user-name">Guru</div>
+                        <small class="guru-muted-strong" id="user-role">Pengajar</small>
+                    </div>
+                    <button type="button" id="user-avatar-container" class="guru-avatar-btn" data-bs-toggle="modal" data-bs-target="#accountModal" aria-haspopup="dialog" aria-label="Buka menu akun saya">
+                        <span id="user-avatar-initial">G</span>
+                        <img id="user-avatar-img" src="" alt="Foto profil guru" width="44" height="44" class="d-none">
+                    </button>
+                </div>
+            </header>
+
+            <div class="guru-workspace-body">
+                <!-- VIEW 1: RINGKASAN KERJA GURU -->
+                <section id="view-workspace" class="guru-view" aria-labelledby="workspace-page-title">
+                    <div class="workspace-banner">
+                        <div class="workspace-banner-text">
+                            <h2 class="workspace-greeting" id="workspace-greeting">Selamat bertugas</h2>
+                            <p class="workspace-meta" id="workspace-teacher-meta">Memuat data penugasan mengajar...</p>
                         </div>
-                        <div class="card-body pt-0">
-                            <select class="form-select" id="kelas-select-absen" onchange="loadSiswaForAbsen()">
-                                <option value="">-- Pilih Kelas Mengajar --</option>
-                            </select>
+                        <div class="workspace-banner-actions">
+                            <button type="button" class="btn btn-outline" id="btn-refresh-workspace">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                <span>Muat Ulang</span>
+                            </button>
+                            <button type="button" class="btn btn-primary" data-jump-view="absen">
+                                <i class="bi bi-clipboard2-plus" aria-hidden="true"></i>
+                                <span>Isi Absen &amp; Jurnal</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="workspace-stats-row" class="workspace-metrics" aria-live="polite">
+                        <div class="workspace-metric-card">
+                            <span class="workspace-metric-label">Kelas Diampu</span>
+                            <strong class="workspace-metric-value" id="ws-stat-kelas">-</strong>
+                            <span class="workspace-metric-note" id="ws-stat-kelas-note">Memuat...</span>
+                        </div>
+                        <div class="workspace-metric-card">
+                            <span class="workspace-metric-label">Total Siswa Diampu</span>
+                            <strong class="workspace-metric-value" id="ws-stat-siswa">-</strong>
+                            <span class="workspace-metric-note">Siswa aktif pada kelas diampu</span>
+                        </div>
+                        <div class="workspace-metric-card">
+                            <span class="workspace-metric-label">Absensi &amp; Jurnal Hari Ini</span>
+                            <strong class="workspace-metric-value" id="ws-stat-selesai">-</strong>
+                            <span class="workspace-metric-note" id="ws-stat-belum-note">Memuat...</span>
+                        </div>
+                        <div class="workspace-metric-card">
+                            <span class="workspace-metric-label">Kehadiran Tercatat Hari Ini</span>
+                            <strong class="workspace-metric-value" id="ws-stat-hadir">-</strong>
+                            <span class="workspace-metric-note" id="ws-stat-hadir-note">Memuat...</span>
+                        </div>
+                    </div>
+
+                    <div class="workspace-grid">
+                        <div class="workspace-col-main">
+                            <section class="panel-surface" aria-labelledby="heading-schedule">
+                                <div class="panel-head">
+                                    <div>
+                                        <h2 class="panel-title" id="heading-schedule">Jadwal &amp; Penugasan Mengajar Hari Ini</h2>
+                                        <p class="panel-subtitle" id="schedule-subtitle">Status kelas diampu berdasarkan jadwal wajib masuk dan jurnal hari ini.</p>
+                                    </div>
+                                    <span class="workspace-time-pill" id="workspace-clock-pill">WIB</span>
+                                </div>
+                                <div id="workspace-schedule-container">
+                                    <div class="workspace-state">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                                        <span>Memuat daftar penugasan kelas...</span>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="panel-surface" aria-labelledby="heading-progress">
+                                <div class="panel-head">
+                                    <div>
+                                        <h2 class="panel-title" id="heading-progress">Progres Absensi, Jurnal, &amp; Nilai</h2>
+                                        <p class="panel-subtitle">Ringkasan penyelesaian tugas kelas hari ini serta kelengkapan nilai mata pelajaran.</p>
+                                    </div>
+                                    <button type="button" class="btn btn-outline btn-sm" data-jump-view="nilai">
+                                        Kelola Nilai
+                                    </button>
+                                </div>
+                                <div id="workspace-progress-container">
+                                    <div class="workspace-state">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                                        <span>Menghitung progres kelas...</span>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <div class="workspace-col-side">
+                            <section class="panel-surface" aria-labelledby="heading-reminders">
+                                <div class="panel-head">
+                                    <div>
+                                        <h2 class="panel-title" id="heading-reminders">Pengingat &amp; Informasi</h2>
+                                        <p class="panel-subtitle">Hal yang perlu ditindaklanjuti dari aktivitas hari ini.</p>
+                                    </div>
+                                </div>
+                                <div id="workspace-reminders-container">
+                                    <div class="workspace-state">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                                        <span>Memeriksa tugas tertunda...</span>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="panel-surface" aria-labelledby="heading-activity">
+                                <div class="panel-head">
+                                    <div>
+                                        <h2 class="panel-title" id="heading-activity">Aktivitas Terbaru</h2>
+                                        <p class="panel-subtitle">Riwayat absensi, jurnal, dan input nilai terakhir Anda.</p>
+                                    </div>
+                                </div>
+                                <div id="workspace-activity-container">
+                                    <div class="workspace-state">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                                        <span>Memuat aktivitas terbaru...</span>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="panel-surface" aria-labelledby="heading-risk-shortcut">
+                                <div class="panel-head mb-2">
+                                    <div>
+                                        <h2 class="panel-title" id="heading-risk-shortcut">Pemantauan Siswa Berisiko</h2>
+                                        <p class="panel-subtitle">Pindai pola ketidakhadiran siswa per kelas untuk intervensi wali kelas dan guru BK.</p>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-outline w-100" data-jump-view="pola">
+                                    <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+                                    <span>Buka Analisis Siswa Berisiko</span>
+                                </button>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW 2: ABSENSI & JURNAL -->
+                <section id="view-absen" class="guru-view d-none" aria-label="Absensi dan Jurnal Mengajar">
+                    <div class="panel-surface mb-4">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-8">
+                                <label class="form-label" for="kelas-select-absen">Pilih Kelas Mengajar</label>
+                                <select class="form-select" id="kelas-select-absen">
+                                    <option value="">-- Pilih Kelas Mengajar --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <div id="absen-class-badge-info" class="small guru-muted-strong pb-2">
+                                    Kelas yang ditugaskan kepada Anda ditampilkan di urutan teratas.
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     <div id="absen-section" class="d-none">
-                        <!-- Jurnal Form -->
-                        <div class="card mb-3 border-0 shadow-sm">
-                            <div class="card-header bg-transparent border-0 pb-0">
-                                <h6 class="fw-bold m-0 text-primary"><i class="bi bi-journal-text me-2"></i>Detail Jurnal Pembelajaran</h6>
+                        <div id="absen-students-loading" class="panel-surface d-none mb-4">
+                            <div class="workspace-state">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                                <span>Memuat daftar siswa dan pengaturan jam wajib kelas...</span>
                             </div>
-                            <div class="card-body pt-0">
+                        </div>
+
+                        <div id="absen-students-error" class="alert alert-danger d-none mb-4" role="alert"></div>
+
+                        <div class="absen-layout-grid mb-4">
+                            <div class="panel-surface mb-0">
+                                <h2 class="panel-title mb-3">
+                                    <i class="bi bi-journal-text text-primary" aria-hidden="true"></i>
+                                    <span>Detail Jurnal Pembelajaran</span>
+                                </h2>
                                 <div class="row g-3">
-                                <div class="col-md-6">
-                                    <label class="form-label">Mata Pelajaran</label>
-                                    <input type="text" class="form-control" id="mata-pelajaran" placeholder="Contoh: Pemrograman Dasar">
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="mata-pelajaran">Mata Pelajaran</label>
+                                        <input type="text" class="form-control" id="mata-pelajaran" placeholder="Contoh: Pemrograman Dasar">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="jam-selesai">Jam Selesai</label>
+                                        <input type="time" class="form-control" id="jam-selesai" required>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label" for="materi">Materi Pembelajaran</label>
+                                        <input type="text" class="form-control" id="materi" placeholder="Contoh: Pengenalan Array">
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                            <label class="form-label mb-0" for="catatan-kelas">Kondisi Kelas / Catatan Refleksi</label>
+                                            <button type="button" class="btn btn-sm btn-outline" id="btn-preview-richness">
+                                                <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+                                                <span>Evaluasi Catatan</span>
+                                            </button>
+                                        </div>
+                                        <textarea class="form-control" id="catatan-kelas" rows="3" placeholder="Tuliskan respons siswa, kendala belajar, atau rencana tindak lanjut pertemuan berikutnya..."></textarea>
+                                        <div id="richness-feedback" class="mt-2 d-none" aria-live="polite"></div>
+                                    </div>
+                                    <div class="col-12">
+                                        <div id="jam-wajib-info" class="alert alert-info py-2 mb-0 small border-0">
+                                            Memuat pengaturan jam wajib masuk...
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">Materi Pembelajaran</label>
-                                    <input type="text" class="form-control" id="materi" placeholder="Contoh: Pengenalan Array">
-                                </div>
-                                <div class="col-12">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label class="form-label mb-0">Kondisi Kelas / Catatan</label>
-                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.78rem;" onclick="checkRichnessPreview()">
-                                            <i class="bi bi-stars me-1"></i>Evaluasi Kekayaan Jurnal (AI Preview)
+                            </div>
+
+                            <div class="panel-surface mb-0">
+                                <h2 class="panel-title mb-3">
+                                    <i class="bi bi-camera text-primary" aria-hidden="true"></i>
+                                    <span>Foto Kegiatan Kelas</span>
+                                </h2>
+                                <div class="camera-box mb-2" id="camera-container">
+                                    <video id="camera-feed" playsinline class="d-none"></video>
+                                    <img id="photo-preview" alt="Pratinjau foto kegiatan kelas" class="d-none">
+                                    <div id="camera-placeholder" class="text-center p-3">
+                                        <i class="bi bi-camera fs-1 opacity-50 d-block mb-2" aria-hidden="true"></i>
+                                        <small class="text-white-50">Kamera belum aktif</small>
+                                    </div>
+                                    <div class="camera-overlay">
+                                        <button type="button" class="btn btn-light btn-sm px-3" id="btn-start-camera">
+                                            <i class="bi bi-camera-video" aria-hidden="true"></i>
+                                            <span>Aktifkan Kamera</span>
+                                        </button>
+                                        <button type="button" class="btn btn-primary btn-sm px-4 d-none" id="btn-take-photo">
+                                            <i class="bi bi-camera-fill" aria-hidden="true"></i>
+                                            <span>Ambil Foto</span>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-light btn-sm px-3 d-none" id="btn-retake" aria-label="Ambil ulang foto kegiatan">
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                            <span>Ulangi</span>
                                         </button>
                                     </div>
-                                    <textarea class="form-control" id="catatan-kelas" rows="2" placeholder="Contoh: Siswa antusias, diskusi berjalan aktif, 80% siswa memahami materi, waktu presentasi kurang..."></textarea>
-                                    <div id="richness-feedback" class="mt-2 d-none"></div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">Jam Selesai</label>
-                                    <input type="time" class="form-control" id="jam-selesai" required>
+                                <p class="small guru-muted-strong mb-0">Ambil foto kegiatan mengajar sebelum mengirim absensi dan jurnal.</p>
+                                <canvas id="camera-canvas" class="d-none"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="panel-surface mb-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <div>
+                                    <h2 class="panel-title mb-1">
+                                        <i class="bi bi-people text-primary" aria-hidden="true"></i>
+                                        <span>Daftar Kehadiran Siswa</span>
+                                    </h2>
+                                    <div class="small guru-muted-strong" id="absen-live-summary">0 siswa</div>
                                 </div>
-                                <div class="col-12">
-                                    <div id="jam-wajib-info" class="alert alert-info py-2 mb-0 small border-0 shadow-sm">
-                                        Memuat pengaturan jam wajib masuk...
-                                    </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <label for="absen-search-siswa" class="visually-hidden">Cari nama siswa</label>
+                                    <input type="search" id="absen-search-siswa" class="form-control form-control-sm" style="width: 210px; min-width: 150px;" placeholder="Cari nama siswa..." aria-label="Cari nama siswa dalam daftar">
+                                    <button type="button" class="btn btn-outline btn-sm" id="btn-mark-all-hadir" aria-label="Tandai semua siswa hadir">
+                                        <i class="bi bi-check2-all" aria-hidden="true"></i>
+                                        <span>Semua Hadir</span>
+                                    </button>
                                 </div>
                             </div>
+
+                            <div id="siswa-list-absen"></div>
+
+                            <button type="button" id="submit-absen-btn" class="btn btn-primary w-100 py-3 mt-3 fs-6" disabled>
+                                <i class="bi bi-send-check" aria-hidden="true"></i>
+                                <span>Kirim Absensi &amp; Jurnal</span>
+                            </button>
                         </div>
                     </div>
 
-                        <!-- Camera Section -->
-                        <div class="card mb-3 border-0 shadow-sm">
-                            <div class="card-header bg-transparent border-0 pb-0">
-                                <h6 class="fw-bold m-0 text-primary"><i class="bi bi-camera me-2"></i>Foto Kegiatan</h6>
+                    <div class="panel-surface">
+                        <div class="panel-head">
+                            <div>
+                                <h2 class="panel-title">Riwayat Absensi &amp; Jurnal Terkini</h2>
+                                <p class="panel-subtitle">Klik Analisis untuk membuka refleksi AI ADINDA JIM pada jurnal terkait.</p>
                             </div>
-                            <div class="card-body pt-0">
-                                <div class="camera-box mb-3" id="camera-container">
-                                <video id="camera-feed" playsinline class="d-none"></video>
-                                <img id="photo-preview" class="d-none">
-                                <div id="camera-placeholder" class="text-center">
-                                    <i class="bi bi-camera fs-1 opacity-25 d-block mb-2"></i>
-                                    <small class="text-white-50">Kamera belum aktif</small>
-                                </div>
-                                <div class="camera-overlay">
-                                    <button class="btn btn-light btn-sm rounded-pill px-3 shadow" id="btn-start-camera" onclick="startCamera()"><i class="bi bi-camera-video me-1"></i> Aktifkan Kamera</button>
-                                    <button class="btn btn-primary btn-sm rounded-pill px-4 shadow d-none" id="btn-take-photo" onclick="takePhoto()"><i class="bi bi-camera-fill me-1"></i> Ambil Foto</button>
-                                    <button class="btn btn-outline-light btn-sm rounded-pill px-3 shadow d-none" id="btn-retake" onclick="resetCamera()"><i class="bi bi-arrow-counterclockwise"></i></button>
-                                </div>
-                            </div>
-                            <canvas id="camera-canvas" class="d-none"></canvas>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-riwayat" aria-label="Muat ulang riwayat absensi">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                <span>Muat Ulang</span>
+                            </button>
                         </div>
-                    </div>
 
-                        <!-- Siswa List -->
-                        <div class="card mb-3 border-0 shadow-sm">
-                            <div class="card-header bg-transparent border-0 pb-0">
-                                <h6 class="fw-bold m-0 text-primary"><i class="bi bi-people me-2"></i>Daftar Kehadiran Siswa</h6>
-                            </div>
-                            <div class="card-body pt-0">
-                                <div id="siswa-list-absen"></div>
-                                <button id="submit-absen-btn" class="btn btn-primary w-100 py-3 mt-4 fs-6" onclick="submitAbsen()" disabled>
-                                    <i class="bi bi-send-check me-2"></i>Kirim Absensi & Jurnal
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Riwayat -->
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-header bg-transparent border-0 pb-0 d-flex justify-content-between align-items-center">
-                            <h6 class="fw-bold m-0 text-muted"><i class="bi bi-history me-2"></i>Riwayat Absensi Terkini</h6>
-                            <button class="btn btn-outline btn-sm" onclick="loadRiwayatAbsen()"><i class="bi bi-arrow-clockwise"></i></button>
-                        </div>
-                        <div class="card-body pt-0">
-                            <div class="table-responsive">
+                        <div id="riwayat-absen-state" class="d-none"></div>
+                        <div class="table-responsive" id="riwayat-absen-table-wrap">
                             <table class="table-custom">
                                 <thead>
                                     <tr>
-                                        <th>Waktu</th>
+                                        <th>Tanggal &amp; Jam</th>
                                         <th>Kelas</th>
-                                        <th>Mapel</th>
+                                        <th>Mata Pelajaran</th>
                                         <th class="text-center">H</th>
                                         <th class="text-center">I</th>
                                         <th class="text-center">A</th>
-                                        <th class="text-center">Analisis AI</th>
+                                        <th>Status Masuk</th>
+                                        <th class="text-center">Analisis Jurnal</th>
                                     </tr>
                                 </thead>
                                 <tbody id="riwayat-absen-tbody"></tbody>
                             </table>
                         </div>
                     </div>
-                </div>
-            </div>
+                </section>
 
-                <!-- Nilai Panel -->
-                <div class="tab-pane fade" id="nilai-panel">
-                    <div class="card mb-3 border-0 shadow-sm">
-                        <div class="card-header bg-transparent border-0 pb-0">
-                            <h6 class="fw-bold m-0 text-primary"><i class="bi bi-journal-check me-2"></i>Input Nilai Siswa</h6>
-                        </div>
-                        <div class="card-body pt-0">
-                            <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label">Pilih Kelas</label>
-                                <select class="form-select" id="kelas-select-nilai" onchange="loadSiswaForNilai()">
+                <!-- VIEW 3: INPUT & REKAP NILAI -->
+                <section id="view-nilai" class="guru-view d-none" aria-label="Input dan Rekap Nilai">
+                    <div class="panel-surface mb-4">
+                        <h2 class="panel-title mb-3">
+                            <i class="bi bi-journal-check text-primary" aria-hidden="true"></i>
+                            <span>Input Nilai Siswa</span>
+                        </h2>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="kelas-select-nilai">Pilih Kelas</label>
+                                <select class="form-select" id="kelas-select-nilai">
                                     <option value="">-- Pilih Kelas --</option>
                                 </select>
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Mata Pelajaran</label>
+                            <div class="col-md-4">
+                                <label class="form-label" for="nilai-mapel">Mata Pelajaran</label>
                                 <input type="text" class="form-control" id="nilai-mapel" placeholder="Mata Pelajaran">
                             </div>
-                            <div class="col-12">
-                                <label class="form-label">Keterangan Penilaian</label>
-                                <input type="text" class="form-control" id="nilai-keterangan" placeholder="Contoh: Ulangan Harian 1, Tugas Mandiri">
+                            <div class="col-md-4">
+                                <label class="form-label" for="nilai-keterangan">Keterangan Penilaian</label>
+                                <input type="text" class="form-control" id="nilai-keterangan" placeholder="Contoh: Ulangan Harian 1, Tugas 2">
                             </div>
                         </div>
                     </div>
-                </div>
 
-                    <div id="nilai-section" class="d-none">
-                        <div class="card mb-3 border-0 shadow-sm">
-                            <div class="card-body pt-0">
-                                <div class="table-responsive">
-                                    <table class="table-custom">
-                                        <thead><tr><th>Nama Siswa</th><th style="width: 120px;">Nilai</th></tr></thead>
-                                        <tbody id="siswa-list-nilai"></tbody>
-                                    </table>
-                                </div>
-                                <button class="btn btn-primary w-100 py-3 mt-4" onclick="submitNilai()">
-                                    <i class="bi bi-cloud-upload me-2"></i>Simpan Nilai Siswa
+                    <div id="nilai-section" class="panel-surface mb-4 d-none">
+                        <div class="panel-head">
+                            <div>
+                                <h3 class="panel-title">Daftar Nilai Kelas</h3>
+                                <p class="panel-subtitle" id="nilai-fill-summary">Siswa dengan kolom nilai kosong tidak akan disimpan sebagai 0.</p>
+                            </div>
+                        </div>
+                        <div id="nilai-students-state" class="d-none"></div>
+                        <div class="table-responsive" id="nilai-table-wrap">
+                            <table class="table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Nama Siswa</th>
+                                        <th>NIS</th>
+                                        <th style="width: 150px;">Nilai (0-100)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="siswa-list-nilai"></tbody>
+                            </table>
+                        </div>
+                        <button type="button" class="btn btn-primary w-100 py-3 mt-3" id="btn-submit-nilai">
+                            <i class="bi bi-cloud-upload" aria-hidden="true"></i>
+                            <span>Simpan Nilai Siswa</span>
+                        </button>
+                    </div>
+
+                    <div class="panel-surface mb-4">
+                        <div class="panel-head">
+                            <div>
+                                <h2 class="panel-title">Riwayat Nilai Terbaru</h2>
+                                <p class="panel-subtitle">Catatan nilai yang sudah Anda simpan di sistem.</p>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <label for="filter-riwayat-nilai-kelas" class="visually-hidden">Filter kelas riwayat nilai</label>
+                                <select id="filter-riwayat-nilai-kelas" class="form-select form-select-sm" style="min-width: 150px;">
+                                    <option value="">Semua Kelas</option>
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-nilai" aria-label="Muat ulang riwayat nilai">
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="riwayat-nilai-state" class="d-none"></div>
+                        <div class="table-responsive" id="riwayat-nilai-table-wrap">
+                            <table class="table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Tanggal</th>
+                                        <th>Siswa</th>
+                                        <th>Kelas</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Keterangan</th>
+                                        <th class="text-end">Nilai</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="riwayat-nilai-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel-surface">
+                        <h2 class="panel-title mb-3">
+                            <i class="bi bi-file-earmark-excel text-success" aria-hidden="true"></i>
+                            <span>Export Rekap Nilai Bulanan</span>
+                        </h2>
+                        <div class="row g-2 align-items-end export-row">
+                            <div class="col-md-3">
+                                <label class="form-label small" for="export-kelas">Kelas</label>
+                                <select id="export-kelas" class="form-select form-select-sm"></select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small" for="export-bulan">Bulan</label>
+                                <input type="month" id="export-bulan" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small" for="export-mapel">Mata Pelajaran</label>
+                                <select id="export-mapel" class="form-select form-select-sm"></select>
+                            </div>
+                            <div class="col-md-2">
+                                <button type="button" class="btn btn-success w-100" id="btn-export-nilai">
+                                    <i class="bi bi-download" aria-hidden="true"></i>
+                                    <span>Unduh</span>
                                 </button>
                             </div>
                         </div>
                     </div>
+                </section>
 
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-header bg-transparent border-0 pb-0">
-                            <h6 class="fw-bold m-0 text-muted"><i class="bi bi-file-earmark-excel me-2"></i>Export Rekap Nilai</h6>
-                        </div>
-                        <div class="card-body pt-0">
-                            <div class="row g-2 align-items-end export-row">
-                            <div class="col-md-3"><label class="small text-muted mb-1">Kelas</label><select id="export-kelas" class="form-select form-select-sm" onchange="updateMapelOptions()"></select></div>
-                            <div class="col-md-3"><label class="small text-muted mb-1">Bulan</label><input type="month" id="export-bulan" class="form-control form-control-sm" onchange="updateMapelOptions()"></div>
-                            <div class="col-md-4"><label class="small text-muted mb-1">Mapel</label><select id="export-mapel" class="form-select form-select-sm"></select></div>
-                            <div class="col-md-2"><button class="btn btn-success w-100" onclick="exportNilai()"><i class="bi bi-download"></i> Unduh</button></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-                <!-- Deteksi Pola Siswa Berisiko (AI BK & Wali Kelas) -->
-                <div class="tab-pane fade" id="pola-panel">
-                    <section class="guru-panel">
+                <!-- VIEW 4: SISWA BERISIKO AI -->
+                <section id="view-pola" class="guru-view d-none" aria-label="Analisis Siswa Berisiko AI">
+                    <div class="guru-panel">
                         <div class="guru-panel-head">
-                            <div class="guru-panel-icon"><i class="bi bi-shield-exclamation"></i></div>
+                            <div class="guru-panel-icon"><i class="bi bi-shield-exclamation" aria-hidden="true"></i></div>
                             <div>
-                                <h6>Analisis Siswa Berisiko</h6>
-                                <p>Pindai pola ketidakhadiran, lalu siapkan tindak lanjut untuk guru BK dan wali kelas.</p>
+                                <h2>Analisis Siswa Berisiko</h2>
+                                <p>Pindai pola ketidakhadiran siswa berbasis data absensi 2 hingga 6 minggu terakhir untuk tindak lanjut guru BK dan wali kelas.</p>
                             </div>
                         </div>
                         <div class="risk-toolbar">
                             <div class="risk-field">
-                                <label for="kelas-select-pola-guru"><i class="bi bi-door-open"></i>Kelas</label>
+                                <label for="kelas-select-pola-guru"><i class="bi bi-door-open" aria-hidden="true"></i>Kelas</label>
                                 <select class="form-select" id="kelas-select-pola-guru">
                                     <option value="">Pilih kelas mengajar</option>
                                 </select>
                             </div>
                             <div class="risk-field">
-                                <label for="filter-weeks-guru"><i class="bi bi-calendar-range"></i>Rentang</label>
+                                <label for="filter-weeks-guru"><i class="bi bi-calendar-range" aria-hidden="true"></i>Rentang</label>
                                 <select class="form-select" id="filter-weeks-guru">
                                     <option value="4" selected>4 minggu terakhir</option>
                                     <option value="2">2 minggu terakhir</option>
@@ -309,9 +620,9 @@
                                 </select>
                             </div>
                             <div class="risk-field">
-                                <label for="filter-risiko-guru"><i class="bi bi-funnel"></i>Kategori</label>
-                                <select class="form-select" id="filter-risiko-guru" onchange="filterPolaGuruTabel()">
-                                    <option value="BERISIKO" selected>Berisiko (tinggi & sedang)</option>
+                                <label for="filter-risiko-guru"><i class="bi bi-funnel" aria-hidden="true"></i>Kategori</label>
+                                <select class="form-select" id="filter-risiko-guru">
+                                    <option value="BERISIKO" selected>Berisiko (tinggi &amp; sedang)</option>
                                     <option value="ALL">Semua siswa</option>
                                     <option value="TINGGI">Risiko tinggi</option>
                                     <option value="SEDANG">Risiko sedang</option>
@@ -319,37 +630,38 @@
                                 </select>
                             </div>
                             <div class="risk-filter-action">
-                                <button class="btn btn-primary" id="btn-analisis-guru" onclick="loadAnalisisPolaGuru()">
-                                    <i class="bi bi-cpu-fill"></i> Analisis AI
+                                <button type="button" class="btn btn-primary" id="btn-analisis-guru">
+                                    <i class="bi bi-cpu-fill" aria-hidden="true"></i>
+                                    <span>Analisis Pola</span>
                                 </button>
                             </div>
                         </div>
-                    </section>
+                    </div>
 
                     <div class="risk-stats d-none" id="stats-grid-pola-guru">
                         <div class="risk-stat">
-                            <span class="risk-stat-icon primary"><i class="bi bi-people-fill"></i></span>
+                            <span class="risk-stat-icon primary"><i class="bi bi-people-fill" aria-hidden="true"></i></span>
                             <div>
                                 <strong id="stat-guru-pola-total">0</strong>
                                 <em>Total siswa</em>
                             </div>
                         </div>
                         <div class="risk-stat">
-                            <span class="risk-stat-icon danger"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                            <span class="risk-stat-icon danger"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i></span>
                             <div>
                                 <strong id="stat-guru-pola-tinggi">0</strong>
                                 <em>Risiko tinggi</em>
                             </div>
                         </div>
                         <div class="risk-stat">
-                            <span class="risk-stat-icon warning"><i class="bi bi-exclamation-circle-fill"></i></span>
+                            <span class="risk-stat-icon warning"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i></span>
                             <div>
                                 <strong id="stat-guru-pola-sedang">0</strong>
                                 <em>Risiko sedang</em>
                             </div>
                         </div>
                         <div class="risk-stat">
-                            <span class="risk-stat-icon success"><i class="bi bi-check-circle-fill"></i></span>
+                            <span class="risk-stat-icon success"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
                             <div>
                                 <strong id="stat-guru-pola-aman">0</strong>
                                 <em>Kondisi aman</em>
@@ -359,69 +671,96 @@
 
                     <div id="guru-pola-content">
                         <div class="risk-state">
-                            <div class="risk-state-icon"><i class="bi bi-shield-check"></i></div>
-                            <h6>Belum ada hasil analisis</h6>
-                            <p>Pilih kelas, lalu jalankan Analisis AI untuk memindai pola absensi beberapa pekan terakhir.</p>
+                            <div class="risk-state-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
+                            <h3>Belum ada hasil analisis</h3>
+                            <p>Pilih kelas lalu jalankan Analisis Pola untuk memindai data kehadiran siswa beberapa pekan terakhir.</p>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
-        </div>
+        </main>
     </div>
 
-    <!-- Account Modal (Pilihan Akun) -->
-    <div class="modal fade" id="accountModal" tabindex="-1" aria-hidden="true">
+    <!-- Mobile Bottom Quick Navigation -->
+    <nav class="guru-mobile-nav" aria-label="Navigasi cepat panel guru">
+        <button type="button" class="guru-mobile-nav-btn active" data-view="workspace" aria-current="page">
+            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+            <span>Ringkasan</span>
+        </button>
+        <button type="button" class="guru-mobile-nav-btn" data-view="absen">
+            <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+            <span>Absensi</span>
+        </button>
+        <button type="button" class="guru-mobile-nav-btn" data-view="nilai">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+            <span>Nilai</span>
+        </button>
+        <button type="button" class="guru-mobile-nav-btn" data-view="pola">
+            <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+            <span>Berisiko</span>
+        </button>
+    </nav>
+
+    <!-- Account Modal -->
+    <div class="modal fade" id="accountModal" tabindex="-1" aria-labelledby="accountModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
                 <div class="modal-header border-0 pb-0">
-                    <h6 class="fw-bold m-0">Akun Saya</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="h6 fw-bold m-0" id="accountModalTitle">Akun Saya</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog akun"></button>
                 </div>
                 <div class="modal-body p-3 d-grid gap-2">
-                    <button type="button" class="btn btn-outline text-start py-2" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#profileModal">
-                        <i class="bi bi-person-gear me-2 text-primary"></i>Edit Profil
+                    <button type="button" class="btn btn-outline text-start py-2" id="account-edit-profile-btn">
+                        <i class="bi bi-person-gear me-2 text-primary" aria-hidden="true"></i>
+                        <span>Edit Profil</span>
                     </button>
-                    <button type="button" class="btn btn-outline text-start py-2 text-danger" onclick="logout()">
-                        <i class="bi bi-box-arrow-right me-2"></i>Logout
+                    <button type="button" class="btn btn-outline text-start py-2 text-danger" id="modal-logout-btn">
+                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>
+                        <span>Keluar</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Profile Modal (Edit Foto Profil) -->
-    <div class="modal fade" id="profileModal" tabindex="-1" aria-hidden="true">
+    <!-- Profile Modal -->
+    <div class="modal fade" id="profileModal" tabindex="-1" aria-labelledby="profileModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
                 <div class="modal-header border-0 pb-0">
-                    <h5 class="fw-bold m-0"><i class="bi bi-person-circle me-2 text-primary"></i>Edit Foto Profil</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="h5 fw-bold m-0" id="profileModalTitle">
+                        <i class="bi bi-person-circle me-2 text-primary" aria-hidden="true"></i>Edit Foto Profil
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog profil"></button>
                 </div>
                 <form id="profileForm" class="modal-body p-4">
                     <div class="text-center mb-4">
                         <div class="position-relative d-inline-block">
                             <div class="stat-icon primary mx-auto" style="width:120px;height:120px;font-size:2.5rem;font-weight:700;overflow:hidden;border-radius:50%;">
                                 <span id="profile-preview-initial">G</span>
-                                <img id="profile-preview-img" src="" alt="Preview" class="d-none" style="width:100%;height:100%;object-fit:cover;">
+                                <img id="profile-preview-img" src="" alt="Pratinjau foto profil" width="120" height="120" class="d-none" style="width: 100%; height: 100%; object-fit: cover;">
                             </div>
-                            <label for="foto-input" class="position-absolute bottom-0 end-0 btn btn-primary btn-sm rounded-circle shadow" style="width:38px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Ganti foto">
-                                <i class="bi bi-camera-fill"></i>
-                            </label>
+                            <button type="button" id="choose-profile-photo" class="position-absolute bottom-0 end-0 btn btn-primary btn-sm rounded-circle shadow" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;" aria-label="Pilih foto profil baru" title="Pilih foto profil baru">
+                                <i class="bi bi-camera-fill" aria-hidden="true"></i>
+                            </button>
                         </div>
-                        <input type="file" id="foto-input" accept="image/*" class="d-none" onchange="previewProfilePhoto(this)">
-                        <p class="text-muted small mt-3 mb-0">Klik ikon kamera untuk memilih foto baru</p>
+                        <input type="file" id="foto-input" accept="image/*" class="d-none">
+                        <p class="guru-muted-strong small mt-3 mb-0">Klik ikon kamera untuk memilih foto baru (maks. 2 MB)</p>
                     </div>
                     <div class="d-flex gap-2 justify-content-end">
                         <button type="button" class="btn btn-outline" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Simpan</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check2" aria-hidden="true"></i>
+                            <span>Simpan</span>
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Modal Detail Analisis Pola & Tindakan AI BK/Wali (Guru Portal) -->
-    <div class="modal fade" id="modalDetailPolaGuru" tabindex="-1" aria-hidden="true">
+    <!-- Modal Detail Analisis Pola & Tindakan AI BK/Wali -->
+    <div class="modal fade" id="modalDetailPolaGuru" tabindex="-1" aria-labelledby="modal-guru-pola-nama" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
                 <div class="modal-header border-0 pb-2 bg-light">
@@ -430,98 +769,91 @@
                             <span class="badge bg-primary" id="modal-guru-pola-kelas">-</span>
                             <span id="modal-guru-pola-badge-risiko" class="badge bg-danger">RISIKO TINGGI</span>
                         </div>
-                        <h4 class="fw-bold m-0 mt-1" id="modal-guru-pola-nama">Nama Siswa</h4>
-                        <small class="text-muted">NIS: <span id="modal-guru-pola-nis">-</span></small>
+                        <h2 class="h4 fw-bold m-0 mt-1" id="modal-guru-pola-nama">Nama Siswa</h2>
+                        <small class="guru-muted-strong">NIS: <span id="modal-guru-pola-nis">-</span></small>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup detail risiko siswa"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <!-- Metrics Bar -->
                     <div class="row g-2 mb-3 text-center risk-modal-metrics">
                         <div class="col-4">
                             <div class="p-2 border rounded bg-light">
-                                <small class="text-muted d-block">Kehadiran</small>
+                                <small class="guru-muted-strong d-block">Kehadiran</small>
                                 <span class="fw-bold fs-5 text-primary" id="modal-guru-pola-persen">0%</span>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="p-2 border rounded bg-light">
-                                <small class="text-muted d-block">Total alpa</small>
+                                <small class="guru-muted-strong d-block">Total alpa</small>
                                 <span class="fw-bold fs-5 text-danger" id="modal-guru-pola-alpa">0 Sesi</span>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="p-2 border rounded bg-light">
-                                <small class="text-muted d-block">Alpa beruntun</small>
+                                <small class="guru-muted-strong d-block">Alpa beruntun</small>
                                 <span class="fw-bold fs-5 text-warning" id="modal-guru-pola-streak">0 Sesi</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Pola Terdeteksi -->
                     <div class="mb-4">
-                        <label class="fw-bold small text-uppercase text-muted mb-2">
-                            <i class="bi bi-search me-1 text-primary"></i>Pola Tersembunyi yang Terdeteksi
-                        </label>
-                        <div id="modal-guru-pola-list-badges" class="d-flex flex-wrap gap-2">
-                            <!-- Badges -->
+                        <div class="fw-bold small text-uppercase guru-muted-strong mb-2">
+                            <i class="bi bi-search me-1 text-primary" aria-hidden="true"></i>Bukti Pola Ketidakhadiran yang Terdeteksi
                         </div>
+                        <div id="modal-guru-pola-list-badges" class="d-flex flex-wrap gap-2"></div>
                     </div>
 
-                    <!-- Ringkasan Naratif Gemini AI -->
-                    <div class="card border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%); border-left: 4px solid var(--primary-color) !important;">
+                    <div class="card border shadow-none mb-4" style="background: #f8fafc; border-left: 4px solid var(--primary-color) !important;">
                         <div class="card-body p-3">
-                            <h6 class="fw-bold text-primary mb-2 d-flex align-items-center gap-2">
-                                <i class="bi bi-robot fs-5"></i> Ringkasan Naratif & Wawasan AI (Gemini)
-                            </h6>
+                            <h3 class="h6 fw-bold text-primary mb-2 d-flex align-items-center gap-2">
+                                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                                <span>Ringkasan Naratif Analisis</span>
+                            </h3>
                             <p class="m-0 text-dark" id="modal-guru-pola-naratif" style="white-space: pre-line; line-height: 1.6;">
                                 Memuat narasi analisis...
                             </p>
                         </div>
                     </div>
 
-                    <!-- Rekomendasi Tindakan BK & Wali Kelas -->
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <div class="p-3 border rounded h-100" style="border-left: 4px solid #ffc107 !important; background-color: #fffdf5;">
-                                <h6 class="fw-bold text-warning-emphasis mb-2 d-flex align-items-center gap-2">
-                                    <i class="bi bi-person-heart text-warning fs-5"></i> Rekomendasi Guru BK
-                                </h6>
-                                <ul class="m-0 ps-3 small text-dark" id="modal-guru-pola-bk" style="line-height: 1.6;">
-                                    <!-- BK items -->
-                                </ul>
+                            <div class="p-3 border rounded h-100" style="border-left: 4px solid #f59e0b !important; background-color: #fffdf5;">
+                                <h3 class="h6 fw-bold text-warning-emphasis mb-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-heart text-warning" aria-hidden="true"></i>
+                                    <span>Rekomendasi Guru BK</span>
+                                </h3>
+                                <ul class="m-0 ps-3 small text-dark" id="modal-guru-pola-bk" style="line-height: 1.6;"></ul>
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="p-3 border rounded h-100" style="border-left: 4px solid #0d6efd !important; background-color: #f7faff;">
-                                <h6 class="fw-bold text-primary mb-2 d-flex align-items-center gap-2">
-                                    <i class="bi bi-person-workspace text-primary fs-5"></i> Rekomendasi Wali Kelas
-                                </h6>
-                                <ul class="m-0 ps-3 small text-dark" id="modal-guru-pola-wali" style="line-height: 1.6;">
-                                    <!-- Wali Kelas items -->
-                                </ul>
+                            <div class="p-3 border rounded h-100" style="border-left: 4px solid var(--primary-color) !important; background-color: #f8fafc;">
+                                <h3 class="h6 fw-bold text-primary mb-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-person-workspace text-primary" aria-hidden="true"></i>
+                                    <span>Rekomendasi Wali Kelas</span>
+                                </h3>
+                                <ul class="m-0 ps-3 small text-dark" id="modal-guru-pola-wali" style="line-height: 1.6;"></ul>
                             </div>
                         </div>
                     </div>
 
-                    <!-- WhatsApp Action Box -->
                     <div class="p-3 border rounded-3 bg-light risk-wa-box">
                         <div class="risk-wa-head">
-                            <h6 class="fw-bold text-success"><i class="bi bi-whatsapp me-2"></i>Peringatan dini ke orang tua</h6>
+                            <h3 class="h6 fw-bold text-success m-0"><i class="bi bi-whatsapp me-2" aria-hidden="true"></i>Peringatan dini ke orang tua</h3>
                             <span class="badge bg-success-subtle text-success border border-success-subtle">WhatsApp</span>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small text-muted mb-1">Nomor WhatsApp Orang Tua:</label>
+                            <label class="form-label small guru-muted-strong mb-1" for="modal-guru-pola-hp">Nomor WhatsApp Orang Tua</label>
                             <input type="text" id="modal-guru-pola-hp" class="form-control form-control-sm" placeholder="Contoh: 081234567890">
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small text-muted mb-1">Draft Pesan Komunikasi AI (Dapat Diedit):</label>
+                            <label class="form-label small guru-muted-strong mb-1" for="modal-guru-pola-draft-wa">Draft Pesan Komunikasi (Dapat Diedit)</label>
                             <textarea id="modal-guru-pola-draft-wa" class="form-control" rows="4" style="font-size: 0.9rem; line-height: 1.5;"></textarea>
                         </div>
                         <div class="risk-wa-foot">
-                            <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Pesan masuk antrean WhatsApp resmi sekolah.</small>
-                            <button class="btn btn-success px-3 fw-semibold" id="btn-kirim-wa-guru-pola" onclick="kirimWaPolaGuru()">
-                                <i class="bi bi-send-fill me-1"></i> Kirim WhatsApp
+                            <small class="guru-muted-strong"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Pesan masuk antrean WhatsApp resmi sekolah.</small>
+                            <button type="button" class="btn btn-success px-3 fw-semibold" id="btn-kirim-wa-guru-pola">
+                                <i class="bi bi-send-fill" aria-hidden="true"></i>
+                                <span>Kirim WhatsApp</span>
                             </button>
                         </div>
                     </div>
@@ -533,8 +865,8 @@
         </div>
     </div>
 
-    <!-- Modal Analisis Jurnal AI (JIM v1.0 - Cermin Reflektif Guru) -->
-    <div class="modal fade" id="modalJournalAnalysis" tabindex="-1" aria-hidden="true">
+    <!-- Modal Analisis Jurnal AI (JIM) -->
+    <div class="modal fade" id="modalJournalAnalysis" tabindex="-1" aria-labelledby="modal-jim-materi" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
                 <div class="modal-header border-0 pb-2 bg-light">
@@ -542,111 +874,104 @@
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <span class="badge bg-primary" id="modal-jim-mapel">Mata Pelajaran</span>
                             <span id="modal-jim-badge-mode" class="badge bg-success">MODE A: PEMANDU REFLEKSI</span>
-                            <span id="modal-jim-source" class="badge bg-secondary-subtle text-secondary small">ADINDA JIM v1.0</span>
+                            <span id="modal-jim-source" class="badge bg-secondary-subtle text-secondary small">ADINDA JIM</span>
                         </div>
-                        <h4 class="fw-bold m-0 mt-1" id="modal-jim-materi">Materi Pembelajaran</h4>
-                        <small class="text-muted" id="modal-jim-meta">Tanggal: - | Kelas: -</small>
+                        <h2 class="h4 fw-bold m-0 mt-1" id="modal-jim-materi">Materi Pembelajaran</h2>
+                        <small class="guru-muted-strong" id="modal-jim-meta">Tanggal: - | Kelas: -</small>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup analisis jurnal"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <!-- Loading state -->
                     <div id="modal-jim-loading" class="text-center py-5">
                         <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
-                        <h5 class="fw-bold text-dark">Asisten Jurnal ADINDA sedang menganalisis...</h5>
-                        <p class="text-muted small">Menilai kekayaan input, mengekstrak dinamika kelas, dan menyusun umpan balik pedagogik...</p>
+                        <h3 class="h5 fw-bold text-dark">Asisten Jurnal ADINDA sedang menganalisis...</h3>
+                        <p class="guru-muted-strong small">Menilai kelengkapan catatan, mengekstrak dinamika kelas, dan menyusun umpan balik pembelajaran.</p>
                     </div>
 
-                    <!-- Content container -->
                     <div id="modal-jim-content" class="d-none">
-                        <!-- Richness Score Bar -->
-                        <div class="card border-0 mb-3" style="background-color: #f8fafc; border-left: 5px solid #0d6efd !important;">
+                        <div class="card border-0 mb-3" style="background-color: #f8fafc; border-left: 5px solid var(--primary-color) !important;">
                             <div class="card-body p-3">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h6 class="fw-bold m-0 text-dark">
-                                        <i class="bi bi-speedometer2 text-primary me-2"></i>Kekayaan Input Jurnal
-                                    </h6>
+                                    <h3 class="h6 fw-bold m-0 text-dark">
+                                        <i class="bi bi-speedometer2 text-primary me-2" aria-hidden="true"></i>Kekayaan Input Jurnal
+                                    </h3>
                                     <span class="badge bg-primary fs-6 px-3 py-1" id="modal-jim-score">Skor: -/10</span>
                                 </div>
                                 <div class="progress mb-2" style="height: 8px;">
                                     <div id="modal-jim-score-bar" class="progress-bar bg-primary" role="progressbar" style="width: 50%;"></div>
                                 </div>
-                                <p class="small text-muted mb-0" id="modal-jim-score-reason">-</p>
+                                <p class="small guru-muted-strong mb-0" id="modal-jim-score-reason">-</p>
                             </div>
                         </div>
 
-                        <!-- Ringkasan Jurnal -->
                         <div class="p-3 border rounded mb-3 bg-white">
-                            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-file-text me-2 text-primary"></i>Ringkasan Isi Jurnal</h6>
+                            <h3 class="h6 fw-bold text-dark mb-1"><i class="bi bi-file-text me-2 text-primary" aria-hidden="true"></i>Ringkasan Isi Jurnal</h3>
                             <p class="m-0 text-secondary small" id="modal-jim-summary">-</p>
                         </div>
 
-                        <!-- Mode A: Pemandu Refleksi -->
                         <div id="modal-jim-mode-a" class="d-none mb-3">
                             <div class="alert alert-success border-0 shadow-sm mb-3">
-                                <h6 class="fw-bold text-success mb-1"><i class="bi bi-lightbulb-fill me-2"></i>Pertanyaan Pemandu Reflektif (Mode A)</h6>
-                                <p class="small mb-0">Jurnal ini belum memuat catatan kondisi kelas. Analisis kualitas pembelajaran belum dapat dilakukan. Gunakan pertanyaan berikut untuk refleksi mandiri:</p>
+                                <h3 class="h6 fw-bold text-success mb-1"><i class="bi bi-lightbulb-fill me-2" aria-hidden="true"></i>Pemandu Refleksi &amp; Ide Kelas Seru (Mode A)</h3>
+                                <p class="small mb-0">Catatan kondisi kelas masih singkat/minim. Gunakan pertanyaan reflektif dan ide aktivitas seru berikut untuk meningkatkan keterlibatan siswa di kelas:</p>
                             </div>
                             <div id="modal-jim-guiding-questions" class="d-flex flex-column gap-2 mb-3"></div>
+                            <div class="p-3 border rounded mb-3 shadow-sm" style="background-color: #f4f9ff; border-left: 4px solid var(--primary-color) !important;">
+                                <h4 class="h6 fw-bold text-primary small mb-2"><i class="bi bi-controller me-2" aria-hidden="true"></i>Ide &amp; Saran Membuat Suasana Kelas Lebih Seru:</h4>
+                                <ul class="small text-dark mb-0 ps-3 d-flex flex-column gap-1" id="modal-jim-fun-suggestions"></ul>
+                            </div>
                             <div class="card border-0 bg-light p-3">
-                                <h6 class="fw-bold text-muted small mb-2"><i class="bi bi-pin-angle me-2"></i>Aspek Belum Tercatat (Dianjurkan dicatat pada KBM berikutnya):</h6>
-                                <ul class="small text-muted mb-0 ps-3" id="modal-jim-unrecorded-areas"></ul>
+                                <h4 class="h6 fw-bold guru-muted-strong small mb-2"><i class="bi bi-pin-angle me-2" aria-hidden="true"></i>Aspek Belum Tercatat (Dianjurkan dicatat pada KBM berikutnya):</h4>
+                                <ul class="small guru-muted-strong mb-0 ps-3" id="modal-jim-unrecorded-areas"></ul>
                             </div>
                         </div>
 
-                        <!-- Mode B & C: Analisis Dinamika -->
                         <div id="modal-jim-mode-bc" class="d-none">
-                            <!-- Observasi Eksplisit -->
                             <div class="mb-3">
-                                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-eye text-primary me-2"></i>Observasi Eksplisit (Fakta Tertulis)</h6>
+                                <h3 class="h6 fw-bold text-dark mb-2"><i class="bi bi-eye text-primary me-2" aria-hidden="true"></i>Observasi Eksplisit (Fakta Tertulis)</h3>
                                 <ul class="small text-dark ps-3 mb-0" id="modal-jim-observations"></ul>
                             </div>
 
-                            <!-- Sinyal Tersirat & Hipotesis -->
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
-                                    <div class="p-3 border rounded h-100 bg-white shadow-sm">
-                                        <h6 class="fw-bold text-dark mb-2"><i class="bi bi-soundwave text-warning me-2"></i>Sinyal Tersirat</h6>
+                                    <div class="p-3 border rounded h-100 bg-white">
+                                        <h3 class="h6 fw-bold text-dark mb-2"><i class="bi bi-soundwave text-warning me-2" aria-hidden="true"></i>Sinyal Tersirat</h3>
                                         <div id="modal-jim-signals" class="d-flex flex-column gap-2"></div>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <div class="p-3 border rounded h-100 bg-white shadow-sm">
-                                        <h6 class="fw-bold text-dark mb-2"><i class="bi bi-patch-question text-info me-2"></i>Hipotesis Pembelajaran</h6>
+                                    <div class="p-3 border rounded h-100 bg-white">
+                                        <h3 class="h6 fw-bold text-dark mb-2"><i class="bi bi-patch-question text-info me-2" aria-hidden="true"></i>Hipotesis Pembelajaran</h3>
                                         <div id="modal-jim-hypotheses" class="d-flex flex-column gap-2"></div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Mode C Extras: Topik, Sentimen, Kekuatan & Saran -->
                             <div id="modal-jim-mode-c-extras" class="d-none">
-                                <!-- Topik Utama & Sentimen -->
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-7">
-                                        <div class="p-3 border rounded h-100 bg-white shadow-sm">
-                                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-tags text-primary me-2"></i>Topik & Kategori Pembelajaran</h6>
+                                        <div class="p-3 border rounded h-100 bg-white">
+                                            <h3 class="h6 fw-bold text-dark mb-2"><i class="bi bi-tags text-primary me-2" aria-hidden="true"></i>Topik &amp; Kategori Pembelajaran</h3>
                                             <div id="modal-jim-topics" class="d-flex flex-wrap gap-1"></div>
                                         </div>
                                     </div>
                                     <div class="col-md-5">
-                                        <div class="p-3 border rounded h-100 bg-white shadow-sm">
-                                            <h6 class="fw-bold text-dark mb-2"><i class="bi bi-emoji-smile text-success me-2"></i>Sentimen & Nada Reflektif</h6>
+                                        <div class="p-3 border rounded h-100 bg-white">
+                                            <h3 class="h6 fw-bold text-dark mb-2"><i class="bi bi-emoji-smile text-success me-2" aria-hidden="true"></i>Sentimen &amp; Nada Reflektif</h3>
                                             <div id="modal-jim-sentiment"></div>
                                         </div>
                                     </div>
                                 </div>
 
-                                <!-- Kekuatan & Saran Konkret -->
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-6">
-                                        <div class="p-3 border rounded h-100 shadow-sm" style="background-color: #f6fffa; border-left: 4px solid #198754 !important;">
-                                            <h6 class="fw-bold text-success mb-2"><i class="bi bi-hand-thumbs-up-fill me-2"></i>Kekuatan yang Tampak</h6>
+                                        <div class="p-3 border rounded h-100" style="background-color: #f6fffa; border-left: 4px solid #10b981 !important;">
+                                            <h3 class="h6 fw-bold text-success mb-2"><i class="bi bi-hand-thumbs-up-fill me-2" aria-hidden="true"></i>Kekuatan yang Tampak</h3>
                                             <ul class="small text-dark ps-3 mb-0" id="modal-jim-strengths"></ul>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="p-3 border rounded h-100 shadow-sm" style="background-color: #f7faff; border-left: 4px solid #0d6efd !important;">
-                                            <h6 class="fw-bold text-primary mb-2"><i class="bi bi-signpost-2-fill me-2"></i>Saran Konkret KBM Berikutnya</h6>
+                                        <div class="p-3 border rounded h-100" style="background-color: #f7faff; border-left: 4px solid var(--primary-color) !important;">
+                                            <h3 class="h6 fw-bold text-primary mb-2"><i class="bi bi-signpost-2-fill me-2" aria-hidden="true"></i>Saran Konkret KBM Berikutnya</h3>
                                             <ul class="small text-dark ps-3 mb-0" id="modal-jim-suggestions"></ul>
                                         </div>
                                     </div>
@@ -654,23 +979,22 @@
                             </div>
                         </div>
 
-                        <!-- Keterbatasan Analisis (Guardrail Wajib) -->
                         <div class="alert alert-secondary py-2 px-3 small border-0 mb-3" style="font-size: 0.8rem;">
-                            <i class="bi bi-shield-exclamation me-1 text-warning-emphasis"></i>
+                            <i class="bi bi-shield-exclamation me-1 text-warning-emphasis" aria-hidden="true"></i>
                             <strong>Keterbatasan Analisis (Prinsip Kejujuran):</strong>
                             <span id="modal-jim-limitations">-</span>
                         </div>
 
-                        <!-- Catatan Suportif untuk Guru -->
-                        <div class="p-3 border rounded" style="background-color: #fffdf5; border-left: 4px solid #ffc107 !important;">
-                            <h6 class="fw-bold text-warning-emphasis mb-1 small"><i class="bi bi-chat-quote me-1"></i>Pesan Asisten Jurnal untuk Anda:</h6>
+                        <div class="p-3 border rounded" style="background-color: #fffdf5; border-left: 4px solid #f59e0b !important;">
+                            <h3 class="h6 fw-bold text-warning-emphasis mb-1 small"><i class="bi bi-chat-quote me-1" aria-hidden="true"></i>Pesan Asisten Jurnal untuk Anda:</h3>
                             <p class="small text-dark m-0" id="modal-jim-teacher-note">-</p>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-reanalyze-jim" onclick="reanalyzeCurrentJournal()">
-                        <i class="bi bi-arrow-repeat me-1"></i>Analisis Ulang (AI)
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-reanalyze-jim">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        <span>Analisis Ulang</span>
                     </button>
                     <button type="button" class="btn btn-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
                 </div>
@@ -680,1223 +1004,138 @@
 
     <!-- Toast Notification -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3">
-        <div id="notification" class="toast border-0 shadow-lg" role="alert" style="border-radius: var(--radius-md);">
+        <div id="notification" class="toast border-0 shadow-lg" role="alert" aria-live="polite" style="border-radius: var(--radius-md);">
             <div class="toast-body d-flex align-items-center gap-2 p-3">
-                <i class="bi bi-check-circle-fill text-success fs-5" id="notification-icon"></i>
+                <i class="bi bi-check-circle-fill text-success fs-5" id="notification-icon" aria-hidden="true"></i>
                 <span id="notification-message" class="fw-medium"></span>
             </div>
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Chatbot Widget -->
+    <div class="chat-widget" aria-label="Asisten AI Akademik">
+        <button type="button" class="chat-toggle" id="chat-toggle" aria-expanded="false" aria-controls="chat-window" aria-label="Buka Asisten AI Akademik">
+            <i class="bi bi-chat-dots-fill" aria-hidden="true"></i>
+            <span class="chat-badge" id="chat-badge">0</span>
+        </button>
+        <div class="chat-window" id="chat-window" role="dialog" aria-label="Percakapan Asisten AI Akademik">
+            <div class="chat-header">
+                <span><i class="bi bi-chat-dots me-2" aria-hidden="true"></i>Asisten Akademik</span>
+                <button type="button" class="chat-close" id="chat-close-btn" aria-label="Tutup jendela chat">&times;</button>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="chat-message ai">Halo! Saya Asisten Akademik ADINDA. Ketik sapaan atau nama siswa yang Anda ajar untuk mengecek ringkasan kehadiran, jurnal kelas, dan nilai.</div>
+            </div>
+            <div class="chat-input-area">
+                <label for="chat-input" class="visually-hidden">Pertanyaan akademik</label>
+                <input type="text" id="chat-input" placeholder="Ketik nama siswa atau pertanyaan..." autocomplete="off">
+                <button type="button" class="chat-send" id="chat-send">Kirim</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
+    <script src="js/auth-utils.js" defer></script>
+    <script src="js/guru-workspace.js?v=2.2" defer></script>
+    
     <script>
-        const token = localStorage.getItem('token');
-        const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-        if (!token) window.location.href = 'index.html';
-
-        document.getElementById('user-name').textContent = userData.nama || 'Guru';
-        document.getElementById('user-role').textContent = userData.role === 'admin' ? 'Administrator' : 'Guru';
-        
-        function updateAvatarUI(nama, foto) {
-            const avatarInitial = document.getElementById('user-avatar-initial');
-            const avatarImg = document.getElementById('user-avatar-img');
-            const previewInitial = document.getElementById('profile-preview-initial');
-            const previewImg = document.getElementById('profile-preview-img');
-
-            const initial = (nama || 'G').charAt(0).toUpperCase();
-            avatarInitial.textContent = initial;
-            previewInitial.textContent = initial;
-
-            if (foto) {
-                const photoUrl = foto.startsWith('http') ? foto : `/${foto}`;
-                avatarImg.src = photoUrl;
-                avatarImg.classList.remove('d-none');
-                avatarInitial.classList.add('d-none');
-                
-                previewImg.src = photoUrl;
-                previewImg.classList.remove('d-none');
-                previewInitial.classList.add('d-none');
-            } else {
-                avatarImg.classList.add('d-none');
-                avatarInitial.classList.remove('d-none');
-                previewImg.classList.add('d-none');
-                previewInitial.classList.remove('d-none');
-            }
-        }
-
-        updateAvatarUI(userData.nama, userData.foto);
-
-        function previewProfilePhoto(input) {
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const img = document.getElementById('profile-preview-img');
-                    const initial = document.getElementById('profile-preview-initial');
-                    img.src = e.target.result;
-                    img.classList.remove('d-none');
-                    initial.classList.add('d-none');
-                };
-                reader.readAsDataURL(input.files[0]);
-            }
-        }
-
-        document.getElementById('profileForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = e.target.querySelector('button[type="submit"]');
-            const originalText = btn.innerHTML;
-            const fotoInput = document.getElementById('foto-input');
-
-            if (!fotoInput.files[0]) {
-                showNotification('Silakan pilih foto terlebih dahulu', 'error');
-                return;
-            }
-
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
-
-            const formData = new FormData();
-            formData.append('foto', fotoInput.files[0]);
-
-            try {
-                const res = await fetch('/api/auth/profile', {
-                    method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}` },
-                    body: formData
-                });
-                const result = await res.json();
-                if (result.success) {
-                    showNotification('Foto profil berhasil diperbarui');
-                    const updatedUser = { ...userData, ...result.user };
-                    localStorage.setItem('userData', JSON.stringify(updatedUser));
-                    updateAvatarUI(updatedUser.nama, updatedUser.foto);
-                    bootstrap.Modal.getInstance(document.getElementById('profileModal')).hide();
-                    fotoInput.value = '';
-                } else {
-                    showNotification(result.error || 'Gagal memperbarui foto profil', 'error');
-                }
-            } catch (error) {
-                showNotification('Terjadi kesalahan koneksi', 'error');
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = originalText;
-            }
-        });
-
-        const toast = new bootstrap.Toast(document.getElementById('notification'));
-        let capturedImageData = null;
-        let cameraStream = null;
-        let guruSettings = null;
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const now = new Date();
-            document.getElementById('current-date').textContent = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
-            loadKelas();
-            loadGuruSettings();
-            loadRiwayatAbsen();
-            
-            const expMonth = document.getElementById('export-bulan');
-            expMonth.value = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2,'0')}`;
-        });
-
-        function getSelectedJamWajib() {
-            const selectedClass = document.getElementById('kelas-select-absen').selectedOptions[0];
-            return selectedClass?.dataset.jamMulai || guruSettings?.jam_mulai || '';
-        }
-
-        function updateJamWajibInfo() {
-            const info = document.getElementById('jam-wajib-info');
-            const submitButton = document.getElementById('submit-absen-btn');
-            const jamWajib = getSelectedJamWajib();
-            if (!jamWajib) {
-                info.className = 'alert alert-warning py-2 mb-0 small';
-                info.textContent = 'Jam wajib masuk belum diatur admin untuk guru atau kelas ini.';
-                submitButton.disabled = true;
-                return;
-            }
-
-            const [hours, minutes] = jamWajib.slice(0, 5).split(':').map(Number);
-            const batasToleransi = (hours * 60 + minutes + 10) % (24 * 60);
-            const batas = `${String(Math.floor(batasToleransi / 60)).padStart(2, '0')}:${String(batasToleransi % 60).padStart(2, '0')}`;
-            info.className = 'alert alert-info py-2 mb-0 small';
-            info.textContent = `Jam wajib masuk kelas ini: ${jamWajib.slice(0, 5)}. Toleransi sampai ${batas}. Jam masuk dicatat otomatis saat mengirim absensi.`;
-            submitButton.disabled = Boolean(document.getElementById('lock-warning-banner'));
-        }
-
-        async function loadGuruSettings() {
-            try {
-                const response = await fetch('/api/guru/settings', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const settings = await response.json();
-                if (!response.ok) throw new Error(settings.error || 'Gagal memuat jam wajib masuk');
-
-                guruSettings = settings;
-                updateJamWajibInfo();
-            } catch (error) {
-                guruSettings = null;
-                updateJamWajibInfo();
-                showNotification(error.message, 'error');
-            }
-        }
-
-        async function loadKelas() {
-            try {
-                const res = await fetch('/api/guru/kelas', { headers: { 'Authorization': `Bearer ${token}` } });
-                const result = await res.json();
-                
-                if (!res.ok) {
-                    throw new Error(result.error || 'Gagal memuat data kelas');
-                }
-
-                if (!Array.isArray(result)) {
-                    console.error('Data kelas bukan array:', result);
-                    return;
-                }
-
-                if (result.length === 0) {
-                    showNotification('Belum ada data kelas di database. Hubungi Admin.', 'error');
-                }
-
-                const selects = ['kelas-select-absen', 'kelas-select-nilai', 'export-kelas', 'kelas-select-pola-guru'];
-                selects.forEach(id => {
-                    const el = document.getElementById(id);
-                    el.innerHTML = '<option value="">-- Pilih Kelas --</option>';
-                    result.forEach(k => {
-                        const opt = document.createElement('option');
-                        opt.value = k.id; opt.textContent = k.nama;
-                        if (k.mata_pelajaran) opt.dataset.mapel = k.mata_pelajaran;
-                        if (k.jam_mulai) opt.dataset.jamMulai = k.jam_mulai;
-                        el.appendChild(opt);
-                    });
-                });
-            } catch (e) {
-                console.error('Error loadKelas:', e);
-                showNotification(e.message, 'error');
-            }
-        }
-
-        async function loadSiswaForAbsen() {
-            const id = document.getElementById('kelas-select-absen').value;
-            if (!id) return document.getElementById('absen-section').classList.add('d-none');
-            
-            const sel = document.getElementById('kelas-select-absen').selectedOptions[0];
-            document.getElementById('mata-pelajaran').value = sel.dataset.mapel || '';
-            updateJamWajibInfo();
-            document.getElementById('jam-selesai').value = new Date(Date.now() + 2*3600000).toTimeString().slice(0,5);
-
-            try {
-                const res = await fetch(`/api/guru/kelas/${id}/siswa`, { headers: { 'Authorization': `Bearer ${token}` } });
-                const students = await res.json();
-                const list = document.getElementById('siswa-list-absen');
-                list.innerHTML = students.map(s => `
-                    <div class="siswa-card">
-                        <div class="fw-bold small">${s.nama}</div>
-                        <select class="form-select form-select-sm w-auto border-0 bg-light" id="status-${s.id}">
-                            <option value="hadir">Hadir</option>
-                            <option value="izin">Izin</option>
-                            <option value="tanpa_ket">Alpha</option>
-                        </select>
-                    </div>
-                `).join('');
-                document.getElementById('absen-section').classList.remove('d-none');
-            } catch (e) {}
-        }
-
-        // Camera Logic
-        async function startCamera() {
-            try {
-                cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-                const video = document.getElementById('camera-feed');
-                video.srcObject = cameraStream;
-                video.classList.remove('d-none');
-                video.play();
-                document.getElementById('camera-placeholder').classList.add('d-none');
-                document.getElementById('btn-start-camera').classList.add('d-none');
-                document.getElementById('btn-take-photo').classList.remove('d-none');
-            } catch (e) { showNotification('Gagal akses kamera', 'error'); }
-        }
-
-        function takePhoto() {
-            const video = document.getElementById('camera-feed');
-            const canvas = document.getElementById('camera-canvas');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            canvas.getContext('2d').drawImage(video, 0, 0);
-            capturedImageData = canvas.toDataURL('image/jpeg', 0.8);
-            
-            video.classList.add('d-none');
-            const preview = document.getElementById('photo-preview');
-            preview.src = capturedImageData;
-            preview.classList.remove('d-none');
-            
-            document.getElementById('btn-take-photo').classList.add('d-none');
-            document.getElementById('btn-retake').classList.remove('d-none');
-            
-            if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
-        }
-
-        function resetCamera() {
-            capturedImageData = null;
-            document.getElementById('photo-preview').classList.add('d-none');
-            document.getElementById('btn-retake').classList.add('d-none');
-            startCamera();
-        }
-
-        async function submitAbsen() {
-            if (!getSelectedJamWajib()) {
-                return showNotification('Jam wajib masuk belum diatur admin', 'error');
-            }
-            if (!capturedImageData) return showNotification('Foto kegiatan wajib diambil', 'error');
-            if (!document.getElementById('jam-selesai').value) {
-                return showNotification('Jam selesai wajib diisi', 'error');
-            }
-            const body = {
-                kelas_id: parseInt(document.getElementById('kelas-select-absen').value),
-                siswa_list: Array.from(document.querySelectorAll('#siswa-list-absen select')).map(s => ({
-                    siswa_id: parseInt(s.id.replace('status-', '')),
-                    status: s.value
-                })),
-                jurnal_data: {
-                    mata_pelajaran: document.getElementById('mata-pelajaran').value,
-                    materi: document.getElementById('materi').value,
-                    jam_selesai: document.getElementById('jam-selesai').value,
-                    foto_kegiatan: capturedImageData,
-                    catatan: document.getElementById('catatan-kelas').value
-                }
-            };
-            try {
-                const res = await fetch('/api/guru/absen', {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                if (res.ok) {
-                    showNotification('Absen & Jurnal berhasil disimpan');
-                    location.reload();
-                } else {
-                    const result = await res.json();
-                    showNotification(result.error || 'Gagal menyimpan absen', 'error');
-                }
-            } catch (e) { showNotification(e.message || 'Gagal menyimpan absen', 'error'); }
-        }
-
-        async function loadRiwayatAbsen() {
-            try {
-                const res = await fetch('/api/guru/riwayat', { headers: { 'Authorization': `Bearer ${token}` } });
-                const data = await res.json();
-                document.getElementById('riwayat-absen-tbody').innerHTML = data.slice(0, 10).map(j => {
-                    const h = j.Absensis ? j.Absensis.filter(a => a.status === 'hadir').length : 0;
-                    const i = j.Absensis ? j.Absensis.filter(a => a.status === 'izin').length : 0;
-                    const a = j.Absensis ? j.Absensis.filter(a => a.status === 'tanpa_ket').length : 0;
-                    const kNama = j.Kelas ? j.Kelas.nama : '-';
-                    return `<tr>
-                        <td>${j.jam_mulai || '-'}</td>
-                        <td>${kNama}</td>
-                        <td class="small">${j.mata_pelajaran || '-'}</td>
-                        <td class="text-center text-success fw-bold">${h}</td>
-                        <td class="text-center text-warning fw-bold">${i}</td>
-                        <td class="text-center text-danger fw-bold">${a}</td>
-                        <td class="text-center">
-                            <button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.78rem;" onclick="openJournalAnalysis(${j.id})">
-                                <i class="bi bi-cpu-fill me-1"></i>Analisis
-                            </button>
-                        </td>
-                    </tr>`;
-                }).join('');
-            } catch (e) {}
-        }
-
-        // ============================================================
-        // ADINDA JOURNAL INTELLIGENCE MODULE (JIM v1.0) - Frontend Logic
-        // ============================================================
-        async function checkRichnessPreview() {
-            const materi = document.getElementById('materi').value.trim();
-            const mata_pelajaran = document.getElementById('mata-pelajaran').value.trim();
-            const catatan = document.getElementById('catatan-kelas').value.trim();
-
-            const feedbackEl = document.getElementById('richness-feedback');
-            feedbackEl.classList.remove('d-none');
-            feedbackEl.innerHTML = `<div class="d-flex align-items-center gap-2 text-muted small"><span class="spinner-border spinner-border-sm" role="status"></span> Menilai kekayaan input...</div>`;
-
-            try {
-                const res = await fetch('/api/guru/jurnal/preview-analisis', {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ materi, mata_pelajaran, catatan })
-                });
-                const result = await res.json();
-                if (!result.success) throw new Error(result.error || 'Gagal mengevaluasi');
-
-                const r = result.richness;
-                let badgeClass = 'bg-secondary';
-                if (r.level === 'tinggi') badgeClass = 'bg-primary';
-                else if (r.level === 'sedang') badgeClass = 'bg-warning text-dark';
-                else badgeClass = 'bg-success';
-
-                feedbackEl.innerHTML = `
-                    <div class="p-2 rounded border" style="background-color: #f8fafc; font-size: 0.82rem;">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-bold text-dark"><i class="bi bi-speedometer2 text-primary me-1"></i>Estimasi Kekayaan: <strong>${r.skor}/10</strong></span>
-                            <span class="badge ${badgeClass}">${r.level.toUpperCase()} (${r.mode.replace('_', ' ')})</span>
-                        </div>
-                        <p class="text-secondary mb-1">${r.alasan}</p>
-                        <div class="text-primary fw-medium"><i class="bi bi-lightbulb me-1"></i>${result.tips}</div>
-                    </div>
-                `;
-            } catch (err) {
-                feedbackEl.innerHTML = `<div class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>${err.message}</div>`;
-            }
-        }
-
-        let currentJimJurnalId = null;
-        let jimModalInstance = null;
-
-        async function openJournalAnalysis(jurnalId, force = false) {
-            currentJimJurnalId = jurnalId;
-            if (!jimModalInstance) {
-                jimModalInstance = new bootstrap.Modal(document.getElementById('modalJournalAnalysis'));
-            }
-            jimModalInstance.show();
-
-            const loadingEl = document.getElementById('modal-jim-loading');
-            const contentEl = document.getElementById('modal-jim-content');
-            loadingEl.classList.remove('d-none');
-            contentEl.classList.add('d-none');
-
-            try {
-                const url = `/api/guru/jurnal/${jurnalId}/analisis${force ? '?force=true' : ''}`;
-                const res = await fetch(url, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const result = await res.json();
-                if (!result.success) throw new Error(result.error || 'Gagal memuat analisis');
-
-                renderJimAnalysisContent(result.data);
-                loadingEl.classList.add('d-none');
-                contentEl.classList.remove('d-none');
-            } catch (err) {
-                loadingEl.innerHTML = `
-                    <div class="text-danger py-4">
-                        <i class="bi bi-exclamation-triangle fs-1 d-block mb-2"></i>
-                        <h6 class="fw-bold">Gagal Menganalisis Jurnal</h6>
-                        <p class="small text-muted mb-3">${err.message}</p>
-                        <button class="btn btn-outline-primary btn-sm" onclick="openJournalAnalysis(${jurnalId}, true)">
-                            <i class="bi bi-arrow-repeat me-1"></i>Coba Lagi
-                        </button>
-                    </div>
-                `;
-            }
-        }
-
-        function reanalyzeCurrentJournal() {
-            if (currentJimJurnalId) {
-                openJournalAnalysis(currentJimJurnalId, true);
-            }
-        }
-
-        function renderJimAnalysisContent(data) {
-            if (!data) return;
-
-            // Header Meta
-            const mode = data.mode || 'pemandu_refleksi';
-            const modeBadge = document.getElementById('modal-jim-badge-mode');
-            if (mode === 'analisis_substantif') {
-                modeBadge.className = 'badge bg-primary';
-                modeBadge.textContent = 'MODE C: ANALISIS SUBSTANTIF';
-            } else if (mode === 'analisis_terbatas') {
-                modeBadge.className = 'badge bg-warning text-dark';
-                modeBadge.textContent = 'MODE B: ANALISIS TERBATAS';
-            } else {
-                modeBadge.className = 'badge bg-success';
-                modeBadge.textContent = 'MODE A: PEMANDU REFLEKSI';
-            }
-
-            document.getElementById('modal-jim-source').textContent = data.source || 'ADINDA JIM';
-
-            // Richness
-            const richness = data.richness || { skor: 1, level: 'rendah', alasan: '-' };
-            document.getElementById('modal-jim-score').textContent = `Skor: ${richness.skor}/10 (${richness.level.toUpperCase()})`;
-            document.getElementById('modal-jim-score-bar').style.width = `${richness.skor * 10}%`;
-            document.getElementById('modal-jim-score-reason').textContent = richness.alasan;
-
-            // Ringkasan
-            document.getElementById('modal-jim-summary').textContent = data.ringkasan_jurnal || '-';
-
-            // Section Toggle
-            const modeAEl = document.getElementById('modal-jim-mode-a');
-            const modeBCEl = document.getElementById('modal-jim-mode-bc');
-            const modeCExtrasEl = document.getElementById('modal-jim-mode-c-extras');
-
-            if (mode === 'pemandu_refleksi') {
-                modeAEl.classList.remove('d-none');
-                modeBCEl.classList.add('d-none');
-
-                const pr = data.pemandu_refleksi || { pertanyaan_pemandu: [], area_belum_tercatat: [] };
-                document.getElementById('modal-jim-guiding-questions').innerHTML = (pr.pertanyaan_pemandu || []).map((q, idx) => `
-                    <div class="p-3 border rounded bg-white shadow-sm d-flex gap-2 align-items-start">
-                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-circle" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;">${idx + 1}</span>
-                        <div class="small text-dark fw-medium" style="line-height:1.5;">${q}</div>
-                    </div>
-                `).join('');
-
-                document.getElementById('modal-jim-unrecorded-areas').innerHTML = (pr.area_belum_tercatat || []).map(a => `
-                    <li>${a}</li>
-                `).join('');
-            } else {
-                modeAEl.classList.add('d-none');
-                modeBCEl.classList.remove('d-none');
-
-                const a = data.analisis || {};
-                // Observasi
-                document.getElementById('modal-jim-observations').innerHTML = (a.observasi_eksplisit || []).map(obs => `
-                    <li class="mb-1">${obs}</li>
-                `).join('');
-
-                // Sinyal tersirat
-                document.getElementById('modal-jim-signals').innerHTML = (a.sinyal_tersirat || []).map(s => {
-                    const conf = s.tingkat_keyakinan === 'tinggi' ? 'bg-success' : (s.tingkat_keyakinan === 'sedang' ? 'bg-warning text-dark' : 'bg-secondary');
-                    return `
-                        <div class="p-2 border rounded bg-light small">
-                            <div class="d-flex justify-content-between mb-1">
-                                <span class="fst-italic text-muted">"${s.kutipan}"</span>
-                                <span class="badge ${conf}" style="font-size:0.65rem;">${s.tingkat_keyakinan || 'sedang'}</span>
-                            </div>
-                            <div class="text-dark">${s.tafsiran}</div>
-                        </div>
-                    `;
-                }).join('') || '<div class="text-muted small fst-italic">Tidak ada sinyal tersirat spesifik.</div>';
-
-                // Hipotesis
-                document.getElementById('modal-jim-hypotheses').innerHTML = (a.hipotesis || []).map(h => `
-                    <div class="p-2 border rounded bg-light small">
-                        <div class="mb-1 text-dark">${h.pernyataan}</div>
-                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.65rem;">
-                            <i class="bi bi-clock-history me-1"></i>${h.status || 'perlu_validasi'}
-                        </span>
-                    </div>
-                `).join('') || '<div class="text-muted small fst-italic">Tidak ada hipotesis spesifik.</div>';
-
-                // Mode C Extras
-                if (mode === 'analisis_substantif') {
-                    modeCExtrasEl.classList.remove('d-none');
-
-                    // Topik Utama
-                    document.getElementById('modal-jim-topics').innerHTML = (a.topik_utama || []).map(t => {
-                        let catClass = 'bg-primary-subtle text-primary border border-primary-subtle';
-                        if (t.kategori === 'hambatan') catClass = 'bg-danger-subtle text-danger border border-danger-subtle';
-                        else if (t.kategori === 'keberhasilan') catClass = 'bg-success-subtle text-success border border-success-subtle';
-                        else if (t.kategori === 'rencana') catClass = 'bg-info-subtle text-info border border-info-subtle';
-                        return `
-                            <span class="badge ${catClass} px-2 py-1" title="Kutipan: ${t.kutipan_pendukung || '-'}">
-                                ${t.label} (${t.kategori})
-                            </span>
-                        `;
-                    }).join('') || '<span class="text-muted small">Tidak ada topik diekstrak</span>';
-
-                    // Sentimen
-                    if (a.sentimen) {
-                        const sLabel = a.sentimen.label || 'netral';
-                        const sColor = sLabel === 'positif' ? 'text-success' : (sLabel === 'negatif' ? 'text-danger' : 'text-secondary');
-                        document.getElementById('modal-jim-sentiment').innerHTML = `
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <span class="fw-bold ${sColor} text-capitalize"><i class="bi bi-heart-pulse me-1"></i>${sLabel}</span>
-                                <span class="badge bg-light text-dark border">Nada: ${a.sentimen.nada_reflektif || '-'}</span>
-                            </div>
-                            <p class="small text-muted mb-0" style="font-size:0.78rem;">${a.sentimen.justifikasi || ''}</p>
-                        `;
-                    }
-
-                    // Kekuatan
-                    document.getElementById('modal-jim-strengths').innerHTML = (a.kekuatan || []).map(k => `
-                        <li class="mb-1">${k}</li>
-                    `).join('') || '<li>Dokumentasi KBM telah terisi.</li>';
-
-                    // Saran Konkret
-                    document.getElementById('modal-jim-suggestions').innerHTML = (a.saran_konkret || []).map(s => `
-                        <li class="mb-1">${s}</li>
-                    `).join('') || '<li>Pertahankan konsistensi pencatatan jurnal KBM.</li>';
-                } else {
-                    modeCExtrasEl.classList.add('d-none');
-                }
-            }
-
-            // Keterbatasan & Catatan Guru
-            document.getElementById('modal-jim-limitations').textContent = data.keterbatasan_analisis || '-';
-            document.getElementById('modal-jim-teacher-note').textContent = data.catatan_untuk_guru || '-';
-        }
-
-        // Nilai Section
-        async function loadSiswaForNilai() {
-            const id = document.getElementById('kelas-select-nilai').value;
-            if (!id) return document.getElementById('nilai-section').classList.add('d-none');
-            try {
-                const res = await fetch(`/api/guru/kelas/${id}/siswa`, { headers: { 'Authorization': `Bearer ${token}` } });
-                const students = await res.json();
-                document.getElementById('siswa-list-nilai').innerHTML = students.map(s => `
-                    <tr><td>${s.nama}</td><td><input type="number" class="form-control form-control-sm nilai-input" data-id="${s.id}" min="0" max="100"></td></tr>
-                `).join('');
-                document.getElementById('nilai-section').classList.remove('d-none');
-            } catch (e) {}
-        }
-
-        async function submitNilai() {
-            const body = {
-                kelas_id: parseInt(document.getElementById('kelas-select-nilai').value),
-                mata_pelajaran: document.getElementById('nilai-mapel').value,
-                nilai_list: Array.from(document.querySelectorAll('.nilai-input')).map(i => ({
-                    siswa_id: parseInt(i.dataset.id),
-                    nilai: parseFloat(i.value) || 0,
-                    keterangan: document.getElementById('nilai-keterangan').value
-                }))
-            };
-            try {
-                const res = await fetch('/api/guru/nilai', {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                if (res.ok) {
-                    showNotification('Nilai berhasil disimpan');
-                    document.getElementById('nilai-section').classList.add('d-none');
-                } else { showNotification('Gagal menyimpan nilai', 'error'); }
-            } catch (e) {}
-        }
-
-        async function updateMapelOptions() {
-            const kId = document.getElementById('export-kelas').value;
-            const bln = document.getElementById('export-bulan').value;
-            if (!kId || !bln) return;
-            try {
-                const res = await fetch(`/api/rekap/filter-options/mapel?kelas_id=${kId}&bulan=${bln}`, { headers: { 'Authorization': `Bearer ${token}` } });
-                const result = await res.json();
-                const el = document.getElementById('export-mapel');
-                el.innerHTML = result.data.map(m => `<option value="${m}">${m}</option>`).join('');
-            } catch (e) {}
-        }
-
-        function exportNilai() {
-            const kId = document.getElementById('export-kelas').value;
-            const bln = document.getElementById('export-bulan').value;
-            const mpl = document.getElementById('export-mapel').value;
-            if (!kId || !bln || !mpl) return showNotification('Lengkapi filter export', 'error');
-            const url = `/api/rekap/export/nilai-bulanan/excel?kelas_id=${kId}&bulan=${bln}&tahun=${bln.split('-')[0]}&mata_pelajaran=${encodeURIComponent(mpl)}&token=${token}`;
-            window.open(url, '_blank');
-        }
-
-        // ========================================
-        // SOCKET.IO - SESSION LOCKING MECHANISM
-        // ========================================
-        const socket = io();
-        let currentLockedKelas = null;
-        let sessionLocks = {}; // Track all active locks
-
-        // Connect and join room
-        socket.on('connect', () => {
-            console.log('Socket connected:', socket.id);
-            socket.emit('join-role', {
-                role: userData.role || 'guru',
-                userId: userData.id,
-                userName: userData.nama
-            });
-        });
-
-        // Lock acquired successfully
-        socket.on('lock-acquired', (data) => {
-            console.log('Lock acquired for kelas:', data.kelasId);
-            currentLockedKelas = data.kelasId;
-            enableAbsenForm();
-        });
-
-        // Lock denied (someone else is using it)
-        socket.on('lock-denied', (data) => {
-            console.log('Lock denied for kelas:', data.kelasId, 'by', data.lockedBy);
-            showNotification(`⚠️ Kelas sedang dikelola oleh ${data.lockedBy}. Silakan tunggu hingga selesai.`, 'error');
-            disableAbsenForm(data.lockedBy);
-        });
-
-        // Lock released
-        socket.on('lock-released', (data) => {
-            console.log('Lock released for kelas:', data.kelasId);
-            if (currentLockedKelas === data.kelasId) {
-                currentLockedKelas = null;
-            }
-        });
-
-        // Another user locked a session
-        socket.on('session-locked', (data) => {
-            console.log('Session locked by another user:', data);
-            sessionLocks[data.kelasId] = data;
-            
-            // If current viewing kelas is locked by someone else, disable form
-            const selectedKelas = parseInt(document.getElementById('kelas-select-absen').value);
-            if (selectedKelas === data.kelasId && data.userId !== userData.id) {
-                disableAbsenForm(data.lockedBy);
-            }
-        });
-
-        // Another user unlocked a session
-        socket.on('session-unlocked', (data) => {
-            console.log('Session unlocked:', data.kelasId);
-            delete sessionLocks[data.kelasId];
-            
-            // If current viewing kelas is now free, enable form
-            const selectedKelas = parseInt(document.getElementById('kelas-select-absen').value);
-            if (selectedKelas === data.kelasId) {
-                enableAbsenForm();
-                showNotification('✅ Kelas sudah bebas. Anda bisa input absensi sekarang.', 'success');
-            }
-        });
-
-        // Session is available (no lock)
-        socket.on('session-available', (data) => {
-            console.log('Session available for kelas:', data.kelasId);
-            enableAbsenForm();
-        });
-
-        // Modified loadSiswaForAbsen to include session locking
-        const originalLoadSiswaForAbsen = loadSiswaForAbsen;
-        loadSiswaForAbsen = async function() {
-            const kelasId = parseInt(document.getElementById('kelas-select-absen').value);
-            if (!kelasId) {
-                // Release lock if user deselects kelas
-                if (currentLockedKelas) {
-                    socket.emit('unlock-session', {
-                        kelasId: currentLockedKelas,
-                        userId: userData.id
-                    });
-                    currentLockedKelas = null;
-                }
-                return document.getElementById('absen-section').classList.add('d-none');
-            }
-
-            // Check if kelas is already locked
-            socket.emit('check-session-lock', { kelasId });
-
-            // Wait a bit for socket response
-            await new Promise(resolve => setTimeout(resolve, 200));
-
-            // If not locked by others, try to acquire lock
-            if (!sessionLocks[kelasId] || sessionLocks[kelasId].userId === userData.id) {
-                socket.emit('lock-session', {
-                    kelasId,
-                    userId: userData.id,
-                    userName: userData.nama
-                });
-            }
-
-            // Call original function
-            await originalLoadSiswaForAbsen();
-        };
-
-        // Modified submitAbsen to release lock after submit
-        const originalSubmitAbsen = submitAbsen;
-        submitAbsen = async function() {
-            const kelasId = parseInt(document.getElementById('kelas-select-absen').value);
-            
-            // Call original submit function
-            await originalSubmitAbsen();
-
-            // Release lock after successful submit
-            if (currentLockedKelas) {
-                socket.emit('unlock-session', {
-                    kelasId: currentLockedKelas,
-                    userId: userData.id
-                });
-                currentLockedKelas = null;
-            }
-        };
-
-        // Helper functions for UI control
-        function disableAbsenForm(lockedByUser) {
-            const submitBtn = document.querySelector('#absen-section button[onclick="submitAbsen()"]');
-            const inputs = document.querySelectorAll('#absen-section input, #absen-section select, #absen-section button');
-            
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = `<i class="bi bi-lock-fill me-2"></i>Sedang Dikelola oleh ${lockedByUser}`;
-                submitBtn.classList.add('btn-secondary');
-                submitBtn.classList.remove('btn-primary');
-            }
-
-            inputs.forEach(el => {
-                if (el !== submitBtn) {
-                    el.disabled = true;
-                    el.style.opacity = '0.5';
-                }
-            });
-
-            // Show warning banner
-            let banner = document.getElementById('lock-warning-banner');
-            if (!banner) {
-                banner = document.createElement('div');
-                banner.id = 'lock-warning-banner';
-                banner.className = 'alert alert-warning d-flex align-items-center mb-3';
-                banner.innerHTML = `
-                    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-                    <div>
-                        <strong>Kelas sedang dikelola oleh ${lockedByUser}</strong><br>
-                        <small>Form absensi akan aktif setelah ${lockedByUser} selesai.</small>
-                    </div>
-                `;
-                document.getElementById('absen-section').insertBefore(banner, document.getElementById('absen-section').firstChild);
-            }
-        }
-
-        function enableAbsenForm() {
-            const submitBtn = document.querySelector('#absen-section button[onclick="submitAbsen()"]');
-            const inputs = document.querySelectorAll('#absen-section input, #absen-section select, #absen-section button');
-            
-            if (submitBtn) {
-                submitBtn.disabled = !getSelectedJamWajib();
-                submitBtn.innerHTML = '<i class="bi bi-send-check me-2"></i>Kirim Absensi & Jurnal';
-                submitBtn.classList.remove('btn-secondary');
-                submitBtn.classList.add('btn-primary');
-            }
-
-            inputs.forEach(el => {
-                el.disabled = false;
-                el.style.opacity = '1';
-            });
-
-            // Remove warning banner
-            const banner = document.getElementById('lock-warning-banner');
-            if (banner) banner.remove();
-        }
-
-        // Release lock when user leaves page or closes tab
-        window.addEventListener('beforeunload', () => {
-            if (currentLockedKelas) {
-                socket.emit('unlock-session', {
-                    kelasId: currentLockedKelas,
-                    userId: userData.id
-                });
-            }
-        });
-
-        // Handle disconnect
-        socket.on('disconnect', () => {
-            console.log('Socket disconnected');
-        });
-
-        // ========================================
-        // END SOCKET.IO INTEGRATION
-        // ========================================
-
-        // ========================================
-        // FITUR: DETEKSI POLA SISWA BERISIKO (AI BK/WALI)
-        // ========================================
-        let currentPolaDataGuru = null;
-        let selectedSiswaPolaGuru = null;
-
-        function escHtml(value) {
-            return String(value ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        function inisialNama(nama) {
-            const parts = String(nama || '').trim().split(/\s+/).filter(Boolean);
-            if (!parts.length) return '?';
-            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-        }
-
-        function kelasRisiko(level) {
-            if (level === 'TINGGI') return { tone: 'tinggi', label: 'Tinggi', note: 'Perlu tindakan' };
-            if (level === 'SEDANG') return { tone: 'sedang', label: 'Sedang', note: 'Perlu pantauan' };
-            return { tone: 'aman', label: 'Aman', note: 'Kondisi stabil' };
-        }
-
-        async function loadAnalisisPolaGuru() {
-            const kelasSelect = document.getElementById('kelas-select-pola-guru');
-            const kelasId = kelasSelect ? kelasSelect.value : '';
-
-            if (!kelasId) {
-                showNotification('Silakan pilih kelas terlebih dahulu.', 'error');
-                return;
-            }
-
-            const weeks = document.getElementById('filter-weeks-guru')?.value || 4;
-            const content = document.getElementById('guru-pola-content');
-            const btn = document.getElementById('btn-analisis-guru');
-
-            btn.disabled = true;
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span> Menganalisis...`;
-            document.getElementById('stats-grid-pola-guru').classList.add('d-none');
-
-            content.innerHTML = `
-                <div class="risk-state">
-                    <div class="spinner-border text-primary mb-3" role="status"></div>
-                    <h6>Sedang menganalisis pola absensi</h6>
-                    <p>Memindai ${weeks} pekan terakhir, lalu menyusun rekomendasi untuk guru BK dan wali kelas.</p>
-                </div>`;
-
-            try {
-                const res = await fetch(`/api/rekap/pola-absen/analisis-kelas/${kelasId}?weeks=${weeks}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                const result = await res.json();
-                if (!result.success) throw new Error(result.error || 'Gagal memuat analisis');
-
-                currentPolaDataGuru = result.data;
-
-                // Tampilkan stats grid
-                document.getElementById('stats-grid-pola-guru').classList.remove('d-none');
-                document.getElementById('stat-guru-pola-total').textContent = result.data.ringkasan.total_siswa;
-                document.getElementById('stat-guru-pola-tinggi').textContent = result.data.ringkasan.total_berisiko_tinggi;
-                document.getElementById('stat-guru-pola-sedang').textContent = result.data.ringkasan.total_berisiko_sedang;
-                document.getElementById('stat-guru-pola-aman').textContent = result.data.ringkasan.total_aman;
-
-                filterPolaGuruTabel();
-            } catch (err) {
-                document.getElementById('stats-grid-pola-guru').classList.add('d-none');
-                content.innerHTML = `
-                    <div class="risk-state">
-                        <div class="risk-state-icon"><i class="bi bi-exclamation-triangle"></i></div>
-                        <h6>Analisis belum berhasil</h6>
-                        <p>${escHtml(err.message)}</p>
-                    </div>`;
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = `<i class="bi bi-cpu-fill"></i> Analisis AI`;
-            }
-        }
-
-        function filterPolaGuruTabel() {
-            if (!currentPolaDataGuru) return;
-            const filter = document.getElementById('filter-risiko-guru')?.value || 'BERISIKO';
-            let list = currentPolaDataGuru.siswa || [];
-
-            if (filter === 'BERISIKO') list = list.filter(s => s.tingkat_risiko === 'TINGGI' || s.tingkat_risiko === 'SEDANG');
-            else if (filter === 'TINGGI') list = list.filter(s => s.tingkat_risiko === 'TINGGI');
-            else if (filter === 'SEDANG') list = list.filter(s => s.tingkat_risiko === 'SEDANG');
-            else if (filter === 'AMAN') list = list.filter(s => s.tingkat_risiko === 'AMAN' || s.tingkat_risiko === 'RENDAH');
-
-            renderPolaGuruTabel(list);
-        }
-
-        function renderPolaGuruTabel(list) {
-            const content = document.getElementById('guru-pola-content');
-            if (list.length === 0) {
-                content.innerHTML = `
-                    <div class="risk-state">
-                        <div class="risk-state-icon"><i class="bi bi-check-circle"></i></div>
-                        <h6>Tidak ada siswa pada kategori ini</h6>
-                        <p>Ubah kategori di atas bila ingin melihat tingkat risiko yang lain.</p>
-                    </div>`;
-                return;
-            }
-
-            const cards = list.map((s) => {
-                const risiko = kelasRisiko(s.tingkat_risiko);
-                const hadir = Number(s.persentase_hadir);
-                const hadirClass = Number.isFinite(hadir) && hadir < 75 ? 'is-bad' : 'is-good';
-                const pola = (s.pola_terdeteksi || [])
-                    .filter(Boolean)
-                    .map(p => `<span class="risk-tag">${escHtml(p)}</span>`)
-                    .join('') || '<span class="risk-tag muted">Tidak ada pola khusus</span>';
-                const ringkas = s.ringkasan_naratif
-                    ? escHtml(s.ringkasan_naratif)
-                    : 'Ringkasan analisis belum tersedia.';
-
-                return `
-                    <article class="risk-card ${risiko.tone}">
-                        <div class="risk-card-top">
-                            <div class="risk-who">
-                                <div class="risk-avatar" aria-hidden="true">${escHtml(inisialNama(s.nama))}</div>
-                                <div class="risk-identity">
-                                    <h6>${escHtml(s.nama)}</h6>
-                                    <span>NIS ${escHtml(s.nis || '-')}</span>
-                                </div>
-                            </div>
-                            <div class="risk-pill ${risiko.tone}">
-                                <b>${risiko.label} · ${escHtml(s.skor_risiko ?? '-')}</b>
-                                <small>${risiko.note}</small>
-                            </div>
-                        </div>
-                        <div class="risk-metrics">
-                            <div class="risk-metric">
-                                <strong class="${hadirClass}">${escHtml(s.persentase_hadir ?? 0)}%</strong>
-                                <span>Kehadiran</span>
-                            </div>
-                            <div class="risk-metric">
-                                <strong>${escHtml(s.total_alpa ?? 0)}</strong>
-                                <span>Alpa</span>
-                            </div>
-                            <div class="risk-metric">
-                                <strong>${escHtml(s.streak_alpa ?? 0)}</strong>
-                                <span>Beruntun</span>
-                            </div>
-                        </div>
-                        <div class="risk-tags">${pola}</div>
-                        <div class="risk-card-foot">
-                            <p class="risk-summary">${ringkas}</p>
-                            <button type="button" class="btn btn-outline risk-detail-btn" onclick="bukaDetailPolaGuru(${Number(s.siswa_id)})">
-                                <i class="bi bi-eye"></i> Lihat rincian
-                            </button>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-
-            const jumlah = list.length === 1 ? '1 siswa' : `${list.length} siswa`;
-            content.innerHTML = `
-                <div class="risk-results-head">
-                    <strong>${jumlah}</strong>
-                    <span>Diurutkan dari risiko tertinggi</span>
-                </div>
-                <div class="risk-list">${cards}</div>
-            `;
-        }
-
-        function bukaDetailPolaGuru(siswaId) {
-            if (!currentPolaDataGuru || !currentPolaDataGuru.siswa) return;
-            const siswa = currentPolaDataGuru.siswa.find(s => s.siswa_id === siswaId);
-            if (!siswa) return;
-
-            selectedSiswaPolaGuru = siswa;
-
-            document.getElementById('modal-guru-pola-nama').textContent = siswa.nama;
-            document.getElementById('modal-guru-pola-nis').textContent = siswa.nis || '-';
-            document.getElementById('modal-guru-pola-kelas').textContent = currentPolaDataGuru.kelas.nama;
-            document.getElementById('modal-guru-pola-persen').textContent = siswa.persentase_hadir + '%';
-            document.getElementById('modal-guru-pola-alpa').textContent = siswa.total_alpa + ' Sesi';
-            document.getElementById('modal-guru-pola-streak').textContent = siswa.streak_alpa + ' Sesi';
-
-            const badgeEl = document.getElementById('modal-guru-pola-badge-risiko');
-            if (siswa.tingkat_risiko === 'TINGGI') {
-                badgeEl.className = 'badge bg-danger';
-                badgeEl.textContent = `RISIKO TINGGI (Skor: ${siswa.skor_risiko || '-'})`;
-            } else if (siswa.tingkat_risiko === 'SEDANG') {
-                badgeEl.className = 'badge bg-warning text-dark';
-                badgeEl.textContent = `RISIKO SEDANG (Skor: ${siswa.skor_risiko || '-'})`;
-            } else {
-                badgeEl.className = 'badge bg-success';
-                badgeEl.textContent = `KONDISI AMAN (Skor: ${siswa.skor_risiko || '-'})`;
-            }
-
-            const badgesContainer = document.getElementById('modal-guru-pola-list-badges');
-            badgesContainer.innerHTML = (siswa.pola_terdeteksi || []).map(p => {
-                return `<span class="badge bg-dark-subtle text-dark border px-2 py-1"><i class="bi bi-tag-fill me-1 text-primary"></i>${p}</span>`;
-            }).join('') || '<span class="text-muted">Tidak ada pola anomali kritis.</span>';
-
-            document.getElementById('modal-guru-pola-naratif').textContent = siswa.ringkasan_naratif || 'Analisis naratif tidak tersedia.';
-
-            const bkList = document.getElementById('modal-guru-pola-bk');
-            bkList.innerHTML = (siswa.rekomendasi_bk || []).map(r => `<li class="mb-2">${r}</li>`).join('') || '<li>Tidak ada rekomendasi khusus.</li>';
-
-            const waliList = document.getElementById('modal-guru-pola-wali');
-            waliList.innerHTML = (siswa.rekomendasi_wali_kelas || []).map(r => `<li class="mb-2">${r}</li>`).join('') || '<li>Tidak ada rekomendasi khusus.</li>';
-
-            document.getElementById('modal-guru-pola-hp').value = siswa.no_hp_ortu || '';
-            document.getElementById('modal-guru-pola-draft-wa').value = siswa.draft_pesan_ortu || '';
-
-            const modal = new bootstrap.Modal(document.getElementById('modalDetailPolaGuru'));
-            modal.show();
-        }
-
-        async function kirimWaPolaGuru() {
-            if (!selectedSiswaPolaGuru) return;
-
-            const hp = document.getElementById('modal-guru-pola-hp').value.trim();
-            const pesan = document.getElementById('modal-guru-pola-draft-wa').value.trim();
-
-            if (!hp) {
-                alert('Silakan masukkan nomor WhatsApp tujuan.');
-                return;
-            }
-            if (!pesan) {
-                alert('Pesan WhatsApp tidak boleh kosong.');
-                return;
-            }
-
-            const btn = document.getElementById('btn-kirim-wa-guru-pola');
-            const originalHtml = btn.innerHTML;
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...`;
-            btn.disabled = true;
-
-            try {
-                const res = await fetch('/api/rekap/pola-absen/kirim-wa', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
-                    },
-                    body: JSON.stringify({
-                        siswa_id: selectedSiswaPolaGuru.siswa_id,
-                        no_hp_ortu: hp,
-                        pesan: pesan
-                    })
-                });
-
-                const result = await res.json();
-                if (result.success) {
-                    showNotification(result.message || 'Pesan berhasil dimasukkan ke antrean WhatsApp.');
-                    bootstrap.Modal.getInstance(document.getElementById('modalDetailPolaGuru')).hide();
-                } else {
-                    alert('Gagal mengirim WhatsApp: ' + result.error);
-                }
-            } catch (err) {
-                alert('Terjadi kesalahan: ' + err.message);
-            } finally {
-                btn.innerHTML = originalHtml;
-                btn.disabled = false;
-            }
-        }
-
-        function logout() { localStorage.clear(); window.location.href = 'index.html'; }
-        function showNotification(message, type = 'success') {
-            document.getElementById('notification-message').textContent = message;
-            document.getElementById('notification-icon').className = type === 'error' ? 'bi bi-x-circle-fill text-danger fs-5' : 'bi bi-check-circle-fill text-success fs-5';
-            toast.show();
-        }
-
         // ========================================
         // CHATBOT WIDGET
         // ========================================
         let chatUnreadCount = 0;
-
+        
         function toggleChat() {
-            const win = document.getElementById('chat-window');
-            const badge = document.getElementById('chat-badge');
-            const isOpen = win.classList.contains('show');
-            win.classList.toggle('show');
-            if (!isOpen) {
+            const chatWindow = document.getElementById('chat-window');
+            const chatToggle = document.getElementById('chat-toggle');
+            const isOpen = chatWindow.classList.toggle('show');
+            chatToggle.setAttribute('aria-expanded', isOpen);
+            
+            if (isOpen) {
+                document.getElementById('chat-input').focus();
+                // Reset badge
                 chatUnreadCount = 0;
-                badge.textContent = '0';
+                updateChatBadge();
+            }
+        }
+        
+        function updateChatBadge() {
+            const badge = document.getElementById('chat-badge');
+            if (chatUnreadCount > 0) {
+                badge.textContent = chatUnreadCount > 9 ? '9+' : chatUnreadCount;
+                badge.style.display = 'flex';
+            } else {
                 badge.style.display = 'none';
             }
         }
-
-        function addChatMessage(text, type, options = null) {
-            const container = document.getElementById('chat-messages');
-            const div = document.createElement('div');
-            div.className = `chat-message ${type}`;
-
-            if (type === 'ai') {
-                const safeText = (text || '')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
-                    .replace(/\*(.*?)\*/g, '<i>$1</i>');
-                div.innerHTML = safeText;
-
-                if (options && Array.isArray(options) && options.length > 0) {
-                    const optBox = document.createElement('div');
-                    optBox.style.cssText = 'margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.35rem;';
-                    options.forEach(opt => {
-                        const optBtn = document.createElement('button');
-                        optBtn.type = 'button';
-                        optBtn.textContent = '👉 ' + opt;
-                        optBtn.style.cssText = 'background: #f0f4ff; border: 1px solid #cce0ff; color: #0d6efd; padding: 0.35rem 0.65rem; border-radius: 6px; font-size: 0.8rem; text-align: left; cursor: pointer; transition: background 0.2s;';
-                        optBtn.onmouseover = () => { optBtn.style.background = '#e1ecff'; };
-                        optBtn.onmouseout = () => { optBtn.style.background = '#f0f4ff'; };
-                        optBtn.onclick = () => {
-                            document.getElementById('chat-input').value = opt;
-                            sendChatMessage();
-                        };
-                        optBox.appendChild(optBtn);
-                    });
-                    div.appendChild(optBox);
-                }
-            } else {
-                div.textContent = text;
-            }
-
-            container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
-        }
-
+        
         async function sendChatMessage() {
             const input = document.getElementById('chat-input');
-            const btn = document.getElementById('chat-send');
+            const messagesDiv = document.getElementById('chat-messages');
+            const sendBtn = document.querySelector('.chat-send');
             const text = input.value.trim();
+            
             if (!text) return;
-
-            const token = localStorage.getItem('token');
-            if (!token) {
-                addChatMessage('Silakan login terlebih dahulu', 'ai');
-                return;
-            }
-
-            addChatMessage(text, 'user');
+            
+            // Add user message
+            const userMsg = document.createElement('div');
+            userMsg.className = 'chat-message user';
+            userMsg.textContent = text;
+            messagesDiv.appendChild(userMsg);
+            
             input.value = '';
-            btn.disabled = true;
-
-            const loadingDiv = document.createElement('div');
-            loadingDiv.className = 'chat-message ai';
-            loadingDiv.textContent = 'Sedang menganalisis data akademik...';
-            loadingDiv.id = 'chat-loading';
-            document.getElementById('chat-messages').appendChild(loadingDiv);
-            document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
-
+            sendBtn.disabled = true;
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            
             try {
                 const body = { message: text };
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
                     },
                     body: JSON.stringify(body)
                 });
-
-                const loadingEl = document.getElementById('chat-loading');
-                if (loadingEl) loadingEl.remove();
-
-                if (res.ok) {
-                    const data = await res.json();
-                    addChatMessage(data.reply, 'ai', data.options);
-                    if (!data.isAcademic) {
-                        chatUnreadCount++;
-                        document.getElementById('chat-badge').textContent = chatUnreadCount;
-                        document.getElementById('chat-badge').style.display = 'flex';
-                    }
-                } else {
-                    const err = await res.json();
-                    addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
-                }
-            } catch (e) {
-                const loadingEl = document.getElementById('chat-loading');
-                if (loadingEl) loadingEl.remove();
-                addChatMessage('Terjadi kesalahan koneksi ke server', 'ai');
+                
+                if (!res.ok) throw new Error('API error');
+                
+                const data = await res.json();
+                const aiMsg = document.createElement('div');
+                aiMsg.className = 'chat-message ai';
+                aiMsg.innerHTML = data.answer || 'Maaf, saya tidak mengerti.';
+                messagesDiv.appendChild(aiMsg);
+            } catch (err) {
+                console.error('Chat error:', err);
+                const errMsg = document.createElement('div');
+                errMsg.className = 'chat-message ai';
+                errMsg.textContent = 'Maaf, terjadi kesalahan. Silakan coba lagi.';
+                messagesDiv.appendChild(errMsg);
             } finally {
-                btn.disabled = false;
-                input.focus();
+                sendBtn.disabled = false;
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
             }
         }
-
-        document.getElementById('chat-input')?.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') sendChatMessage();
+        
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatToggle = document.getElementById('chat-toggle');
+            const chatClose = document.getElementById('chat-close-btn');
+            const chatSend = document.querySelector('.chat-send');
+            const chatInput = document.getElementById('chat-input');
+            
+            if (chatToggle) chatToggle.addEventListener('click', toggleChat);
+            if (chatClose) chatClose.addEventListener('click', toggleChat);
+            if (chatSend) chatSend.addEventListener('click', sendChatMessage);
+            
+            if (chatInput) {
+                chatInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        sendChatMessage();
+                    }
+                });
+            }
         });
     </script>
-    <!-- Chatbot Widget HTML -->
-    <div class="chat-widget">
-        <button class="chat-toggle" id="chat-toggle" onclick="toggleChat()" title="Buka Asisten AI">
-            <i class="bi bi-robot"></i>
-            <span class="chat-badge" id="chat-badge">0</span>
-        </button>
-        <div class="chat-window" id="chat-window">
-            <div class="chat-header">
-                <span><i class="bi bi-robot me-2"></i>Asisten AI Akademik</span>
-                <button class="chat-close" onclick="toggleChat()" aria-label="Tutup">&times;</button>
-            </div>
-            <div class="chat-messages" id="chat-messages">
-                <div class="chat-message ai">Halo! Saya asisten AI akademik ADINDA. Saya bisa membantu menganalisis keaktifan belajar, kehadiran absensi, dan jurnal pembelajaran siswa. Contoh: <i>"atas nama Budi Santoso, berikan ringkasan keaktifan selama satu minggu"</i></div>
-                <div class="chat-placeholder">Ketik pertanyaan akademik Anda di bawah...</div>
-            </div>
-            <div class="chat-input-area">
-                <input type="text" id="chat-input" placeholder="Ketik pertanyaan akademik..." autocomplete="off">
-                <button class="chat-send" id="chat-send" onclick="sendChatMessage()">Kirim</button>
-            </div>
-        </div>
-    </div>
 </body>
 </html>

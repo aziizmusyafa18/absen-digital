@@ -17,12 +17,66 @@
         .result-profile { background: var(--bg-alt); padding: 2rem; border-radius: var(--radius-lg); display: flex; align-items: center; gap: 1.5rem; margin-bottom: 2rem; }
         .result-avatar { width: 72px; height: 72px; background: var(--primary-gradient); color: #fff; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 2rem; }
 
-        /* Chatbot Widget */
-        .chat-widget { position: fixed; bottom: 20px; right: 20px; z-index: 1050; font-family: inherit; }
-        .chat-toggle { width: 60px; height: 60px; border-radius: 50%; background: var(--primary-color, #0d6efd); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: none; }
-        .chat-toggle:hover { opacity: 0.9; }
-        .chat-badge { position: absolute; top: 6px; right: 6px; background: #dc3545; color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: 0.7rem; display: none; align-items: center; justify-content: center; font-weight: bold; }
-        .chat-window { position: absolute; bottom: 80px; right: 0; width: 380px; height: 520px; background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); display: none; flex-direction: column; overflow: hidden; border: 1px solid #dee2e6; }
+        /* Chatbot Widget - Responsive & Non-blocking */
+        .chat-widget { 
+            position: fixed; 
+            bottom: 20px; 
+            right: 20px; 
+            z-index: 1050; 
+            font-family: inherit; 
+        }
+        
+        .chat-toggle { 
+            width: 56px; 
+            height: 56px; 
+            border-radius: 50%; 
+            background: var(--primary-color, #0d6efd); 
+            color: #fff; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25); 
+            border: none; 
+            transition: all 0.3s ease;
+        }
+        
+        .chat-toggle:hover { 
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.35); 
+        }
+        
+        .chat-badge { 
+            position: absolute; 
+            top: 4px; 
+            right: 4px; 
+            background: #dc3545; 
+            color: #fff; 
+            border-radius: 50%; 
+            width: 20px; 
+            height: 20px; 
+            font-size: 0.65rem; 
+            display: none; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: bold; 
+        }
+        
+        .chat-window { 
+            position: absolute; 
+            bottom: 70px; 
+            right: 0; 
+            width: 380px; 
+            height: 500px; 
+            background: #fff; 
+            border-radius: 12px; 
+            box-shadow: 0 6px 24px rgba(0,0,0,0.25); 
+            display: none; 
+            flex-direction: column; 
+            overflow: hidden; 
+            border: 1px solid #dee2e6; 
+        }
+        
         .chat-window.show { display: flex; }
         .chat-header { background: var(--primary-color, #0d6efd); color: #fff; padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: center; }
         .chat-header span { font-weight: 600; font-size: 1rem; }
@@ -156,6 +210,7 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/auth-utils.js"></script>
     <script>
         let searchTimeout;
         document.getElementById('searchInput').addEventListener('input', e => {
@@ -282,9 +337,9 @@
             const text = input.value.trim();
             if (!text) return;
 
-            const token = localStorage.getItem('token');
-            if (!token) {
-                addChatMessage('Silakan login terlebih dahulu', 'ai');
+            const activeToken = AuthUtils.getValidToken();
+            if (!activeToken) {
+                addChatMessage('Silakan login terlebih dahulu untuk menggunakan Asisten AI.', 'ai');
                 return;
             }
 
@@ -304,7 +359,7 @@
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${token}`,
+                        'Authorization': `Bearer ${activeToken}`,
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(body)
@@ -322,8 +377,13 @@
                         document.getElementById('chat-badge').style.display = 'flex';
                     }
                 } else {
-                    const err = await res.json();
-                    addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
+                    const err = await res.json().catch(() => ({}));
+                    if (res.status === 401) {
+                        AuthUtils.clearAuthStorage();
+                        addChatMessage('Sesi login Anda tidak valid atau telah berakhir. Silakan login kembali terlebih dahulu.', 'ai');
+                    } else {
+                        addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
+                    }
                 }
             } catch (e) {
                 const loadingEl = document.getElementById('chat-loading');

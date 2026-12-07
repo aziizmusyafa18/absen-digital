@@ -50,6 +50,7 @@
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/auth-utils.js"></script>
 
     <!-- Login Script -->
     <script>
@@ -129,14 +130,14 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            const token = localStorage.getItem('token');
+            const token = AuthUtils.getValidToken();
             const user = localStorage.getItem('userData');
             if (token && user) {
                 try {
                     const userData = JSON.parse(user);
                     if (userData.role === 'admin') window.location.href = 'admin.html';
                     else if (userData.role === 'guru') window.location.href = 'guru.html';
-                } catch (e) { localStorage.clear(); }
+                } catch (e) { AuthUtils.clearAuthStorage(); }
             }
         });
     </script>

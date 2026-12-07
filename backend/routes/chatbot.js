@@ -12,7 +12,9 @@ const {
 const { Op } = require('sequelize');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const {
-  findSiswaByNameOrId,
+  getKelasNama,
+  getAccessibleSiswaList,
+  resolveSiswaFromMessage,
   verifySiswaAccess,
   getSiswaWeeklyActivity,
   buildAcademicContext
@@ -207,7 +209,7 @@ router.post('/ask', authMiddleware, async (req, res) => {
 
         if (ortuSiswa && ortuSiswa.Siswas && ortuSiswa.Siswas.length > 0) {
           const anak = ortuSiswa.Siswas[0];
-          const kelasNama = anak.Kelas ? anak.Kelas.nama : '-';
+          const kelasNama = getKelasNama(anak);
           return res.json({
             reply: `Halo Bapak/Ibu! Selamat datang di **Asisten AI Akademik Sekolah ADINDA** 👋\n\nSaya siap membantu Anda memantau perkembangan belajar ananda **${anak.nama}** (Kelas: ${kelasNama}, NIS: ${anak.nis}).\n\nBerikut beberapa opsi informasi yang dapat Anda tanyakan:\n1. 📋 **Ringkasan Pembelajaran**: Materi belajar dan jurnal kelas ananda.\n2. 📊 **Persentase Kehadiran**: Rekapitulasi absensi hadir, izin, sakit, dan alpa.\n3. 🌟 **Ringkasan Keaktifan**: Kedisiplinan jam kedatangan dan catatan keaktifan guru.\n4. 📝 **Informasi Nilai**: Capaian belajar dan catatan evaluasi materi.\n\nSilakan ketik pertanyaan Anda, atau pilih opsi di bawah ini:`,
             isAcademic: true,
@@ -230,21 +232,24 @@ router.post('/ask', authMiddleware, async (req, res) => {
 
       // Greeting untuk Guru atau Admin (atau Ortu tanpa data anak)
       const roleTitle = userRole === 'guru' ? 'Bapak/Ibu Guru' : (userRole === 'admin' ? 'Bapak/Ibu Admin' : 'Bapak/Ibu');
+      const sampleSiswa = (userRole === 'guru' || userRole === 'admin')
+        ? await getAccessibleSiswaList(userId, userRole, 4)
+        : [];
+      const exampleName = sampleSiswa.length > 0 ? sampleSiswa[0].nama : 'Nama Siswa';
+      const firstWord = exampleName.split(' ')[0];
+      const studentOptions = sampleSiswa.map(s => s.nama);
+
       return res.json({
-        reply: `Halo ${roleTitle}! Selamat datang di **Asisten AI Akademik Sekolah ADINDA** 👋\n\nSaya siap membantu Anda menganalisis data akademik siswa secara cepat dan terintegrasi:\n1. 📋 **Ringkasan Pembelajaran & Jurnal**: Rangkuman materi mata pelajaran dan catatan mengajar.\n2. 📊 **Persentase & Rekap Kehadiran**: Tingkat kehadiran, sakit, izin, dan alpa siswa.\n3. 🌟 **Ringkasan Keaktifan Belajar**: Ketepatan jam hadir dan evaluasi kedisiplinan siswa.\n4. 📝 **Informasi Nilai & Perkembangan**: Pemantauan hasil evaluasi belajar siswa.\n\n💡 **Cara Memulai:**\nCukup ketikkan **nama siswa** yang ingin Anda periksa (contoh: *"Budi Santoso"* atau *"Bagaimana kehadiran Ahmad minggu ini?"*).`,
+        reply: `Halo ${roleTitle}! Selamat datang di **Asisten AI Akademik Sekolah ADINDA** 👋\n\nSaya siap membantu Anda menganalisis data akademik siswa secara cepat dan terintegrasi:\n1. 📋 **Ringkasan Pembelajaran & Jurnal**: Rangkuman materi mata pelajaran dan catatan mengajar.\n2. 📊 **Persentase & Rekap Kehadiran**: Tingkat kehadiran, sakit, izin, dan alpa siswa.\n3. 🌟 **Ringkasan Keaktifan Belajar**: Ketepatan jam hadir dan evaluasi kedisiplinan siswa.\n4. 📝 **Informasi Nilai & Perkembangan**: Pemantauan hasil evaluasi belajar siswa.\n\n💡 **Cara Memulai:**\nCukup ketikkan **nama siswa** yang ingin Anda periksa (contoh: *"${exampleName}"* atau *"Bagaimana kehadiran ${firstWord}?"*), atau pilih salah satu siswa di bawah ini:`,
         isAcademic: true,
-        isGreeting: true
+        isGreeting: true,
+        options: studentOptions
       });
     }
 
     // 3. Tentukan siswa yang ditanyakan
     let targetSiswaId = siswa_id ? parseInt(siswa_id) : null;
-    let siswaNameFromMessage = null;
-
-    if (!targetSiswaId) {
-      siswaNameFromMessage = extractSiswaName(trimmedMsg);
-    }
-
+    const siswaNameFromMessage = !targetSiswaId ? extractSiswaName(trimmedMsg) : null;
     let siswaData = null;
 
     if (targetSiswaId) {
@@ -253,70 +258,68 @@ router.post('/ask', authMiddleware, async (req, res) => {
         return res.status(403).json({ error: access.error });
       }
       siswaData = access.siswa;
-    } else if (siswaNameFromMessage) {
-      const found = await findSiswaByNameOrId(siswaNameFromMessage, userId, userRole);
-      if (found && found.length > 0) {
-        for (const s of found) {
-          const access = await verifySiswaAccess(s.id, userId, userRole);
-          if (access.hasAccess) {
-            siswaData = access.siswa;
-            targetSiswaId = siswaData.id;
-            break;
-          }
-        }
-      }
-      if (!siswaData) {
-        return res.status(404).json({
-          error: `Siswa dengan nama "${siswaNameFromMessage}" tidak ditemukan atau Anda tidak memiliki akses ke data tersebut.`
-        });
-      }
     } else {
-      // Cek apakah pesan pengguna adalah nama siswa langsung (contoh: "Budi", "Budi Santoso", "Siti")
-      const cleanedMsg = trimmedMsg.replace(/^(siswa|ananda|anak)\s+/i, '').replace(/[,\.\?!]+$/, '').trim();
-      if (cleanedMsg.length >= 2 && cleanedMsg.length <= 40) {
-        const foundDirect = await findSiswaByNameOrId(cleanedMsg, userId, userRole);
-        if (foundDirect && foundDirect.length > 0) {
-          for (const s of foundDirect) {
-            const access = await verifySiswaAccess(s.id, userId, userRole);
-            if (access.hasAccess) {
-              siswaData = access.siswa;
-              targetSiswaId = siswaData.id;
-              break;
-            }
-          }
-        }
-      }
+      const lookupText = siswaNameFromMessage || trimmedMsg;
+      const resolution = await resolveSiswaFromMessage(lookupText, userId, userRole);
 
-      // Jika tetap belum ditemukan dan user adalah ortu, otomatis arahkan ke anak pertamanya
-      if (!siswaData) {
-        if (userRole === 'ortu') {
-          const ortuSiswa = await OrangTua.findOne({
-            where: { id: userId },
-            include: [{
-              model: Siswa,
-              attributes: ['id', 'nama', 'nis'],
-              include: [{ model: Kelas, attributes: ['nama'] }]
-            }]
-          });
-          if (ortuSiswa && ortuSiswa.Siswas && ortuSiswa.Siswas.length > 0) {
-            siswaData = ortuSiswa.Siswas[0];
-            targetSiswaId = siswaData.id;
-          } else {
-            return res.status(404).json({ error: 'Anda belum memiliki data anak yang tercatat di sistem.' });
-          }
+      if (resolution.status === 'found') {
+        siswaData = resolution.siswa;
+        targetSiswaId = siswaData.id;
+      } else if (userRole === 'ortu') {
+        const ortuSiswa = await OrangTua.findOne({
+          where: { id: userId },
+          include: [{
+            model: Siswa,
+            attributes: ['id', 'nama', 'nis'],
+            include: [{ model: Kelas, attributes: ['nama'] }]
+          }]
+        });
+        if (ortuSiswa && ortuSiswa.Siswas && ortuSiswa.Siswas.length > 0) {
+          siswaData = ortuSiswa.Siswas[0];
+          targetSiswaId = siswaData.id;
         } else {
-          return res.json({
-            reply: 'Silakan sebutkan nama siswa atau pilih siswa yang ingin Anda tanyakan terlebih dahulu (contoh: *"Budi Santoso"* atau *"Bagaimana kehadiran Budi?"*).',
-            isAcademic: true
-          });
+          return res.status(404).json({ error: 'Anda belum memiliki data anak yang tercatat di sistem.' });
         }
+      } else if (resolution.status === 'ambiguous' || resolution.status === 'suggestions') {
+        const candidateOptions = resolution.candidates.map(s => s.nama);
+        const promptText = resolution.status === 'ambiguous'
+          ? `Ditemukan beberapa siswa yang cocok dengan **"${resolution.queryText}"**. Silakan pilih siswa yang Anda maksud:`
+          : `Siswa dengan nama **"${resolution.queryText}"** tidak ditemukan persis. Apakah maksud Anda salah satu siswa berikut?`;
+        return res.json({
+          reply: promptText,
+          isAcademic: true,
+          options: candidateOptions
+        });
+      } else if (resolution.status === 'no_access') {
+        const candidateOptions = resolution.candidates.map(s => s.nama);
+        return res.json({
+          reply: `Siswa dengan nama **"${resolution.queryText}"** berada di kelas lain yang tidak Anda ajar.${candidateOptions.length > 0 ? '\n\nBerikut beberapa siswa di kelas Anda yang dapat diperiksa:' : ''}`,
+          isAcademic: true,
+          options: candidateOptions
+        });
+      } else if (resolution.status === 'not_found') {
+        const candidateOptions = resolution.candidates.map(s => s.nama);
+        return res.json({
+          reply: `Siswa dengan nama **"${resolution.queryText}"** tidak ditemukan dalam data siswa yang dapat Anda akses.${candidateOptions.length > 0 ? '\n\nBerikut beberapa siswa yang tersedia untuk diperiksa:' : '\n\nBelum ada data siswa yang tersedia di sistem atau kelas Anda.'}`,
+          isAcademic: true,
+          options: candidateOptions
+        });
+      } else {
+        const sampleSiswa = await getAccessibleSiswaList(userId, userRole, 4);
+        const exampleName = sampleSiswa.length > 0 ? sampleSiswa[0].nama : 'Nama Siswa';
+        const firstWord = exampleName.split(' ')[0];
+        return res.json({
+          reply: `Silakan sebutkan nama siswa atau pilih siswa yang ingin Anda tanyakan terlebih dahulu (contoh: *"${exampleName}"* atau *"Bagaimana kehadiran ${firstWord}?"*).`,
+          isAcademic: true,
+          options: sampleSiswa.map(s => s.nama)
+        });
       }
     }
 
     // 4. Cek apakah input hanya mengirimkan nama anak (tanpa pertanyaan spesifik)
     const hasSpecificQuery = isSpecificQuery(trimmedMsg);
     if (!hasSpecificQuery) {
-      const kelasNama = siswaData.Kelas ? siswaData.Kelas.nama : '-';
+      const kelasNama = getKelasNama(siswaData);
       return res.json({
         reply: `Data ananda **${siswaData.nama}** (NIS: ${siswaData.nis}, Kelas: ${kelasNama}) telah ditemukan! 🎉\n\nSilakan pilih informasi apa yang ingin Anda ketahui seputar ananda:\n1. 📋 **Ringkasan Pembelajaran**: Rangkuman materi pelajaran yang telah dipelajari dan jurnal kelas.\n2. 📊 **Persentase Kehadiran**: Rincian total absensi hadir, sakit, izin, alpa, dan persentase kehadiran.\n3. 🌟 **Ringkasan Keaktifan & Kedisiplinan**: Waktu kedatangan (keterlambatan) serta catatan keaktifan guru di kelas.\n4. 📝 **Informasi Nilai / Akademik**: Rincian capaian nilai tugas, ulangan, dan evaluasi belajar.\n\nSilakan ketik pertanyaan atau klik opsi di bawah ini:`,
         isAcademic: true,
@@ -355,7 +358,7 @@ Pertanyaan pengguna: ${trimmedMsg}`;
         id: siswaData.id,
         nama: siswaData.nama,
         nis: siswaData.nis,
-        kelas: siswaData.Kelas ? siswaData.Kelas.nama : '-'
+        kelas: getKelasNama(siswaData)
       }
     });
 

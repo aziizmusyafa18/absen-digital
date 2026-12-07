@@ -430,7 +430,8 @@ Instruksi Khusus (SANGAT PENTING):
 // ============================================================
 const {
   analyzeJournalWithGemini,
-  aggregateCurriculumInsights
+  aggregateCurriculumInsights,
+  ensureModeASuggestions
 } = require('../utils/journalAnalystAI');
 
 // GET: Analisis Jurnal Spesifik untuk Admin / Kurikulum
@@ -458,7 +459,7 @@ router.get('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) =
       return res.json({
         success: true,
         cached: true,
-        data: jurnal.ai_analisis,
+        data: ensureModeASuggestions(jurnal.ai_analisis, jurnal),
         jurnal_info: {
           id: jurnal.id,
           tanggal: jurnal.tanggal,

@@ -1,11 +1,189 @@
 const { Siswa, Absensi, Jurnal, Kelas, GuruKelas, OrangTua, sequelize } = require('../models');
 const { Op } = require('sequelize');
 
+const QUERY_STOPWORDS = new Set([
+  'kehadiran', 'absensi', 'absen', 'persentase', 'jurnal', 'materi', 'mapel',
+  'mata', 'pelajaran', 'nilai', 'raport', 'rapor', 'keaktifan', 'perilaku',
+  'catatan', 'terlambat', 'keterlambatan', 'alpa', 'alpha', 'izin', 'sakit',
+  'hadir', 'bagaimana', 'gimana', 'kenapa', 'mengapa', 'berapa', 'apa', 'saja',
+  'tolong', 'rangkum', 'ringkas', 'ringkasan', 'evaluasi', 'prestasi', 'rekap',
+  'tampilkan', 'cek', 'lihat', 'info', 'informasi', 'data', 'siswa', 'anak',
+  'ananda', 'nama', 'atas', 'untuk', 'dari', 'di', 'ke', 'dan', 'atau', 'yang',
+  'apakah', 'ini', 'hari', 'minggu', 'bulan', 'kemarin', 'sekarang', 'terbaru',
+  'terakhir', 'saya', 'bisa', 'minta', 'berikan', 'cari', 'seputar', 'tentang',
+  'belajar', 'pembelajaran', 'kelas', 'sekolah', 'guru', 'kedisiplinan'
+]);
+
+function getKelasNama(siswa) {
+  if (!siswa) return '-';
+  return (siswa.Kela && siswa.Kela.nama) || (siswa.Kelas && siswa.Kelas.nama) || '-';
+}
+
+function normalizeSearchText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractCandidateNameTokens(message) {
+  const normalized = normalizeSearchText(message);
+  if (!normalized) return [];
+  return normalized
+    .split(' ')
+    .filter(token => token.length >= 2 && !QUERY_STOPWORDS.has(token));
+}
+
+async function getAccessibleSiswaList(userId, userRole, limit = 200) {
+  const baseInclude = [{ model: Kelas, attributes: ['id', 'nama'] }];
+
+  if (userRole === 'admin') {
+    return Siswa.findAll({
+      include: baseInclude,
+      order: [['nama', 'ASC']],
+      limit
+    });
+  }
+
+  if (userRole === 'guru') {
+    const guruKelas = await GuruKelas.findAll({
+      where: { guru_id: userId },
+      attributes: ['kelas_id']
+    });
+    const kelasIds = [...new Set(guruKelas.map(gk => gk.kelas_id).filter(Boolean))];
+    if (kelasIds.length === 0) return [];
+    return Siswa.findAll({
+      where: { kelas_id: { [Op.in]: kelasIds } },
+      include: baseInclude,
+      order: [['nama', 'ASC']],
+      limit
+    });
+  }
+
+  if (userRole === 'ortu') {
+    const ortuSiswa = await OrangTua.findOne({
+      where: { id: userId },
+      include: [{
+        model: Siswa,
+        include: baseInclude
+      }]
+    });
+    return (ortuSiswa && ortuSiswa.Siswas) ? ortuSiswa.Siswas : [];
+  }
+
+  return [];
+}
+
+/**
+ * Mencari siswa berdasarkan nama atau NIS dari daftar yang dapat diakses user,
+ * serta mengembalikan kandidat saran bila tidak cocok persis.
+ */
+async function resolveSiswaFromMessage(queryText, userId, userRole) {
+  const tokens = extractCandidateNameTokens(queryText);
+  const normalizedQuery = normalizeSearchText(tokens.join(' ') || queryText);
+
+  if (!normalizedQuery || tokens.length === 0) {
+    return { status: 'no_query', siswa: null, candidates: [], queryText: '' };
+  }
+
+  const accessibleList = await getAccessibleSiswaList(userId, userRole, 500);
+
+  const scoreMatches = (list) => {
+    const scored = [];
+    for (const s of list) {
+      const namaNorm = normalizeSearchText(s.nama);
+      const nisNorm = normalizeSearchText(s.nis);
+      const namaWords = namaNorm.split(' ').filter(Boolean);
+
+      if (nisNorm && (nisNorm === normalizedQuery || tokens.includes(nisNorm))) {
+        scored.push({ siswa: s, score: 100, exact: true });
+        continue;
+      }
+
+      if (namaNorm === normalizedQuery) {
+        scored.push({ siswa: s, score: 95, exact: true });
+        continue;
+      }
+
+      if (namaNorm.includes(normalizedQuery)) {
+        scored.push({ siswa: s, score: 85, exact: true });
+        continue;
+      }
+
+      let matchedTokens = 0;
+      for (const tok of tokens) {
+        const wordMatch = namaWords.some(w => w === tok || w.startsWith(tok) || w.includes(tok));
+        if (wordMatch) matchedTokens++;
+      }
+
+      if (matchedTokens > 0) {
+        const allTokensMatched = matchedTokens === tokens.length;
+        const score = allTokensMatched ? 70 + matchedTokens : 30 + matchedTokens * 10;
+        scored.push({ siswa: s, score, exact: allTokensMatched });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored;
+  };
+
+  const accessibleScored = scoreMatches(accessibleList);
+  const exactMatches = accessibleScored.filter(m => m.exact);
+
+  if (exactMatches.length === 1) {
+    return { status: 'found', siswa: exactMatches[0].siswa, candidates: [], queryText: tokens.join(' ') };
+  }
+
+  if (exactMatches.length > 1) {
+    return {
+      status: 'ambiguous',
+      siswa: null,
+      candidates: exactMatches.slice(0, 5).map(m => m.siswa),
+      queryText: tokens.join(' ')
+    };
+  }
+
+  if (accessibleScored.length > 0) {
+    return {
+      status: 'suggestions',
+      siswa: null,
+      candidates: accessibleScored.slice(0, 5).map(m => m.siswa),
+      queryText: tokens.join(' ')
+    };
+  }
+
+  // Untuk guru, cek apakah siswa sebenarnya ada di kelas lain
+  if (userRole === 'guru') {
+    const globalMatches = await Siswa.findAll({
+      where: {
+        [Op.or]: tokens.map(tok => ({ nama: { [Op.like]: `%${tok}%` } }))
+      },
+      attributes: ['id', 'nama'],
+      limit: 3
+    });
+    if (globalMatches.length > 0) {
+      return {
+        status: 'no_access',
+        siswa: null,
+        candidates: accessibleList.slice(0, 5),
+        queryText: tokens.join(' ')
+      };
+    }
+  }
+
+  return {
+    status: 'not_found',
+    siswa: null,
+    candidates: accessibleList.slice(0, 5),
+    queryText: tokens.join(' ')
+  };
+}
+
 /**
  * Mencari siswa berdasarkan nama (fuzzy match) atau ID
  */
 async function findSiswaByNameOrId(nama, userId, userRole) {
-  // Jika nama dikosongkan dan ada siswa_id, gunakan ID langsung
   if (!nama || nama.trim() === '') {
     return null;
   }
@@ -155,7 +333,7 @@ function buildAcademicContext(siswa, absensiData, infoNote = '', nilaiData = [])
   lines.push(`=== DATA AKADEMIK SISWA ===`);
   lines.push(`Nama: ${siswa.nama}`);
   lines.push(`NIS: ${siswa.nis}`);
-  lines.push(`Kelas: ${siswa.Kelas ? siswa.Kelas.nama : '-'}`);
+  lines.push(`Kelas: ${getKelasNama(siswa)}`);
   lines.push(`\nData keaktifan belajar:${infoNote}`);
   lines.push('');
 
@@ -213,6 +391,9 @@ function buildAcademicContext(siswa, absensiData, infoNote = '', nilaiData = [])
 }
 
 module.exports = {
+  getKelasNama,
+  getAccessibleSiswaList,
+  resolveSiswaFromMessage,
   findSiswaByNameOrId,
   verifySiswaAccess,
   getSiswaWeeklyActivity,

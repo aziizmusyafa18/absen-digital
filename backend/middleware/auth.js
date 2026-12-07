@@ -1,20 +1,37 @@
 const jwt = require('jsonwebtoken');
 
 const authMiddleware = (req, res, next) => {
-  // Support token from header OR query param (for file downloads)
-  const token = req.header('Authorization')?.replace('Bearer ', '') || req.query.token;
+  // Support token from Authorization header OR query param (for file downloads)
+  const authHeader = req.header('Authorization');
+  let token = req.query.token;
 
-  if (!token) {
-    return res.status(401).json({ error: 'Access denied. No token provided.' });
+  if (authHeader) {
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    token = bearerMatch ? bearerMatch[1].trim() : authHeader.trim();
+  }
+
+  if (!token || token === 'null' || token === 'undefined') {
+    return res.status(401).json({
+      error: 'Access denied. No token provided.',
+      code: 'NO_TOKEN'
+    });
   }
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    console.log('Decoded JWT Payload:', decoded);
     req.user = decoded;
     next();
   } catch (error) {
-    res.status(400).json({ error: 'Invalid token.' });
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({
+        error: 'Sesi login telah berakhir. Silakan login kembali.',
+        code: 'TOKEN_EXPIRED'
+      });
+    }
+    return res.status(401).json({
+      error: 'Invalid token.',
+      code: 'INVALID_TOKEN'
+    });
   }
 };
 

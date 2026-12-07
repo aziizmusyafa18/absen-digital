@@ -97,14 +97,16 @@ Anda TIDAK BOLEH mencampur mode. Anda TIDAK BOLEH memilih mode yang
 lebih tinggi dari level yang terdeteksi.
 
 🟢 MODE A — "PEMANDU REFLEKSI" (Level: RENDAH)
-Kapan digunakan: Skor 1–3. Jurnal hanya berisi materi, atau catatan sangat minim, tanpa informasi kondisi kelas atau respons siswa.
+Kapan digunakan: Skor 1–3. Jurnal hanya berisi materi, atau catatan kondisi kelas masih sangat singkat/minim (misalnya "siswa banyak yang tidur", "kelas ramai", "siswa pasif").
 Yang HARUS Anda lakukan:
-1. Akui secara eksplisit bahwa jurnal belum memuat informasi kondisi kelas.
-2. Nyatakan bahwa analisis kualitas pembelajaran TIDAK DAPAT dilakukan.
-3. Berikan 3–5 pertanyaan pemandu yang dipersonalisasi berdasarkan isi jurnal (materi/aktivitas yang tertulis), untuk mendorong refleksi.
-4. JANGAN memberikan skor, penilaian, atau kesimpulan tentang kualitas.
-5. JANGAN berhalusinasi tentang kondisi kelas yang tidak tertulis.
-Output: "analisis": null, "pemandu_refleksi" terisi.
+1. Akui secara eksplisit catatan singkat yang sudah ditulis guru (jika ada), atau nyatakan bila catatan kondisi kelas masih kosong/minim sehingga analisis mendalam belum dapat dilakukan.
+2. Nyatakan bahwa evaluasi menyeluruh atas kualitas pembelajaran BELUM dapat disimpulkan secara penuh.
+3. Berikan 3–4 pertanyaan pemandu reflektif yang dipersonalisasi berdasarkan materi/aktivitas DAN catatan singkat guru (misalnya bila guru menulis "siswa banyak yang tidur", gali penyebabnya apakah jam rawan ngantuk, materi padat, atau metode ceramah terlalu panjang).
+4. WAJIB berikan 3–5 saran konkret, kreatif, dan aplikatif di field "saran_suasana_kelas" tentang cara membuat suasana kelas menjadi lebih SERU, interaktif, dan menggugah semangat belajar sesuai kondisi yang tertulis (contoh nyata: ice breaking singkat 2-3 menit, mini-game edukatif/kompetisi kelompok, kuis interaktif berpoin seperti Kahoot/Quizizz/tebak cepat, tantangan berpasangan, atau variasi aktivitas praktik agar siswa tidak mengantuk/bosan dan kualitas KBM meningkat).
+5. JANGAN memberikan skor numerik kualitas mengajar guru atau menyalahkan guru/siswa.
+6. JANGAN mengarang fakta kejadian di kelas yang tidak tertulis.
+7. Pada "catatan_untuk_guru", selain mendorong guru mencatat detail kondisi kelas di pertemuan berikutnya, berikan juga semangat serta dorongan positif untuk mencoba aktivitas kelas yang lebih seru dan interaktif.
+Output: "analisis": null, "pemandu_refleksi" terisi lengkap (termasuk "saran_suasana_kelas").
 
 🟡 MODE B — "ANALISIS TERBATAS" (Level: SEDANG)
 Kapan digunakan: Skor 4–6. Jurnal memuat sedikit informasi kondisi kelas, tetapi belum cukup untuk analisis mendalam.
@@ -149,6 +151,7 @@ Yang HARUS Anda lakukan:
   "ringkasan_jurnal": string,
   "pemandu_refleksi": {
     "pertanyaan_pemandu": [string],
+    "saran_suasana_kelas": [string],
     "area_belum_tercatat": [string]
   } | null,
   "analisis": {
@@ -191,9 +194,11 @@ Yang HARUS Anda lakukan:
  */
 const KEYWORD_CATEGORIES = {
     respons_siswa: [
-        'antusias', 'bosan', 'mengantuk', 'ngantuk', 'aktif', 'pasif',
-        'bertanya', 'tanya', 'diam', 'fokus', 'ramai', 'ribut', 'semangat',
-        'antusiasme', 'perhatian', 'merespon', 'merespons'
+        'antusias', 'bosan', 'mengantuk', 'ngantuk', 'tidur', 'tertidur', 'ketiduran',
+        'lesu', 'lemas', 'jenuh', 'aktif', 'pasif', 'bertanya', 'tanya', 'diam',
+        'fokus', 'kurang fokus', 'tidak fokus', 'ramai', 'ribut', 'gaduh', 'berisik',
+        'mengobrol', 'ngobrol', 'main hp', 'semangat', 'antusiasme', 'perhatian',
+        'merespon', 'merespons'
     ],
     hambatan: [
         'kesulitan', 'sulit', 'susah', 'bingung', 'salah paham', 'keliru',
@@ -433,6 +438,169 @@ PETUNJUK PENTING:
 }
 
 /**
+ * Membangun panduan refleksi + ide membuat suasana kelas seru untuk Mode A (Pemandu Refleksi)
+ * berdasarkan materi, mapel, dan catatan singkat guru.
+ */
+function buildModeAReflectionGuide(jurnal, sanitizedCatatan = '') {
+    const mapel = jurnal.mata_pelajaran || (jurnal.Guru ? jurnal.Guru.mapel : 'Mata Pelajaran');
+    const materi = jurnal.materi || 'Materi KBM';
+    const note = (sanitizedCatatan || '').trim();
+
+    const isSleepyOrBored = /(tidur|tertidur|ketiduran|mengantuk|ngantuk|lemas|lesu|bosan|jenuh|capek|lelah)/i.test(note);
+    const isNoisyOrDistracted = /(ramai|ribut|gaduh|berisik|ngobrol|mengobrol|main\s*hp|tidak\s*fokus|kurang\s*fokus)/i.test(note);
+    const isPassiveOrConfused = /(pasif|diam|bingung|sulit|kesulitan|susah|kurang\s*paham|tidak\s*paham|keliru)/i.test(note);
+    const isTimePressed = /(waktu|tergesa|kurang\s*waktu|belum\s*selesai|habis)/i.test(note);
+
+    let pertanyaanPemandu = [];
+    let saranSuasanaKelas = [];
+    let areaBelumTercatat = [];
+    let keterbatasan = '';
+    let catatanUntukGuru = '';
+
+    if (isSleepyOrBored) {
+        pertanyaanPemandu = [
+            `Pada bagian mana saat membahas "${materi}" siswa mulai terlihat mengantuk atau tertidur (awal, tengah, atau akhir sesi)?`,
+            `Apakah kondisi tersebut terjadi pada jam pelajaran rawan lelah (misalnya setelah istirahat atau jam siang), atau saat metode pembelajaran masih didominasi penjelasan satu arah?`,
+            `Menurut Anda, bagian materi "${materi}" mana yang paling membutuhkan contoh nyata, visualisasi, atau aktivitas fisik agar siswa kembali terjaga?`,
+            `Aktivitas selingan singkat apa yang paling realistis Anda coba di pertemuan ${mapel} berikutnya untuk mengembalikan fokus kelas?`
+        ];
+        saranSuasanaKelas = [
+            `Ice Breaking & Peregangan 2–3 Menit: Ajak siswa berdiri sejenak melakukan peregangan ringan atau permainan fokus cepat (seperti tepuk konsentrasi atau tebak kata singkat) begitu tanda kantuk mulai terlihat.`,
+            `Kuis Interaktif Berhadiah Poin: Ubah latihan "${materi}" menjadi kuis cepat yang seru menggunakan Quizizz, Kahoot, atau adu cepat angkat kartu antar-baris agar adrenalin dan antusiasme siswa naik.`,
+            `Mini-Game Kelompok / Estafet Soal: Bagi siswa ke tim kecil (3–4 orang) untuk lomba estafet menyelesaikan tantangan singkat terkait "${materi}" supaya siswa aktif bergerak dan berdiskusi.`,
+            `Pecah Penjelasan Jadi Segmen 10–15 Menit: Hindari ceramah terlalu panjang; selingi penjelasan inti dengan studi kasus singkat, video pemantik, atau diskusi berpasangan (think-pair-share) agar suasana kelas lebih hidup.`
+        ];
+        areaBelumTercatat = [
+            'Jam atau momen spesifik saat siswa mulai mengantuk',
+            'Metode penyampaian yang digunakan di kelas',
+            'Respons setelah upaya pengondisian kelas (jika ada)',
+            'Rencana variasi aktivitas untuk pertemuan berikutnya'
+        ];
+        keterbatasan = `Catatan guru masih sangat singkat ("${note}"), sehingga penyebab utama siswa mengantuk atau tertidur belum dapat dipastikan. Rekomendasi di atas disusun sebagai pemantik refleksi dan ide penyegaran suasana kelas.`;
+        catatanUntukGuru = 'Terima kasih sudah jujur mencatat kondisi siswa di kelas! Rasa kantuk dan jenuh adalah sinyal alami bahwa kelas butuh penyegaran ritme. Mencoba 1 mini-game atau kuis singkat pada pertemuan berikutnya bisa membuat kelas jauh lebih seru dan meningkatkan kualitas belajar mengajar. Jangan lupa catat hasilnya di jurnal nanti!';
+    } else if (isNoisyOrDistracted) {
+        pertanyaanPemandu = [
+            `Pada kegiatan apa suasana kelas menjadi ramai atau siswa kurang fokus saat mempelajari "${materi}"?`,
+            `Apakah keramaian muncul karena siswa bingung dengan instruksi tugas, sudah selesai lebih cepat, atau energi mereka belum tersalurkan ke aktivitas terstruktur?`,
+            `Bagaimana respons siswa ketika Anda memberi aba-aba fokus atau mengalihkan perhatian mereka kembali ke materi?`,
+            `Aturan main atau tantangan kelas seperti apa yang bisa menyalurkan energi siswa agar tetap seru namun terarah pada "${materi}"?`
+        ];
+        saranSuasanaKelas = [
+            `Salurkan Energi Lewat Game Kompetitif: Ubah energi kelas yang ramai menjadi lomba tim terstruktur, misalnya "Cerdas Cermat Cepat" atau misi tantangan kelompok seputar "${materi}" dengan batas waktu jelas.`,
+            `Permainan Aba-Aba Fokus (Attention Grabber): Gunakan sinyal interaktif yang menyenangkan (seperti tepuk berpola atau call-and-response) untuk menenangkan kelas tanpa perlu menegur berulang kali.`,
+            `Bagi Peran Jelas dalam Tim: Saat diskusi atau praktik "${materi}", beri setiap anggota peran spesifik (ketua, pencatat, penyaji, pencari ide) agar tidak ada siswa yang menganggur dan mengobrol di luar topik.`,
+            `Tantangan Berbatas Waktu + Papan Skor: Pasang timer singkat (5–7 menit) untuk tiap tugas mikro dan beri poin keaktifan bagi kelompok yang paling kompak dan tepat waktu.`
+        ];
+        areaBelumTercatat = [
+            'Pemicu kelas menjadi ramai atau kurang fokus',
+            'Bentuk aktivitas belajar saat kejadian berlangsung',
+            'Strategi pengondisian yang sudah dicoba',
+            'Rencana pengelolaan kelas pada sesi berikutnya'
+        ];
+        keterbatasan = `Catatan guru masih singkat ("${note}"), sehingga pemicu keramaian atau kurangnya fokus siswa belum teridentifikasi secara detail. Panduan disusun untuk membantu refleksi dan penyaluran energi kelas secara positif.`;
+        catatanUntukGuru = 'Kelas yang ramai sering kali menandakan siswa punya energi besar yang siap diarahkan! Dengan mengubah sesi menjadi tantangan kelompok atau kuis berwaktu singkat, energi tersebut bisa menjadi bahan bakar belajar yang seru dan produktif.';
+    } else if (isPassiveOrConfused) {
+        pertanyaanPemandu = [
+            `Bagian konsep mana dari materi "${materi}" yang tampak paling membuat siswa ragu, diam, atau mengalami kebingungan?`,
+            `Apakah siswa pasif karena materi terasa terlalu abstrak, atau karena mereka masih sungkan bertanya secara langsung di depan kelas?`,
+            `Jika materi "${materi}" dihubungkan dengan contoh sehari-hari atau simulasi sederhana, contoh apa yang paling dekat dengan dunia siswa?`,
+            `Bentuk aktivitas berisiko rendah apa (misalnya kerja berpasangan atau kuis singkat) yang dapat membuat siswa lebih berani berpartisipasi?`
+        ];
+        saranSuasanaKelas = [
+            `Kuis Tebak Benar–Salah / Kartu Warna: Ajak seluruh siswa serentak mengangkat kartu atau jari untuk menjawab pertanyaan ringan tentang "${materi}" agar siswa yang pemalu tetap ikut berpartisipasi tanpa takut salah.`,
+            `Permainan Berpasangan (Think–Pair–Share): Minta siswa berdiskusi 2 menit dengan teman sebangku sebelum menjawab; cara ini mencairkan suasana kaku dan membuat siswa lebih percaya diri bersuara.`,
+            `Game "Cari Pasangan Konsep & Contoh": Siapkan kartu/potongan istilah dan contoh penerapan "${materi}" lalu ajak siswa mencocokkannya secara seru dalam kelompok kecil.`,
+            `Mulai dengan Analogi Seru & Kontekstual: Buka penjelasan dengan tebakan atau kasus nyata dari keseharian siswa sebelum masuk ke teori teknis agar kelas langsung penasaran.`
+        ];
+        areaBelumTercatat = [
+            'Sub-topik yang paling membingungkan siswa',
+            'Proporsi siswa yang aktif vs pasif',
+            'Pertanyaan atau miskonsepsi yang muncul',
+            'Rencana penguatan atau pendampingan lanjutan'
+        ];
+        keterbatasan = `Catatan guru masih ringkas ("${note}"), sehingga letak kesulitan atau alasan siswa bersikap pasif belum terurai rinci.`;
+        catatanUntukGuru = 'Kepekaan Anda melihat siswa yang diam atau bingung adalah langkah awal yang hebat! Menghadirkan kuis ringan tanpa tekanan atau permainan berpasangan bisa mencairkan kelas dan membantu siswa lebih berani bertanya.';
+    } else if (isTimePressed) {
+        pertanyaanPemandu = [
+            `Tahapan KBM mana pada materi "${materi}" yang paling banyak menyita waktu hingga sesi terasa tergesa?`,
+            `Bagian inti mana dari "${materi}" yang sudah dipahami siswa dan bagian mana yang perlu dilanjutkan pada pertemuan berikutnya?`,
+            `Bagaimana cara menata alokasi waktu pembuka, inti, dan penutup agar siswa tetap mendapatkan pengalaman belajar yang utuh?`
+        ];
+        saranSuasanaKelas = [
+            `Kuis Pemantik Kilat 3 Menit di Awal: Gunakan 3 pertanyaan cepat di awal jam untuk mengulas materi sebelumnya sekaligus membangkitkan suasana seru tanpa memakan waktu lama.`,
+            `Exit Ticket Seru di Akhir Sesi: Sisakan 3 menit terakhir untuk kuis kilat 1 soal atau refleksi singkat ("1 hal baru hari ini") sebagai penutup yang berkesan meski waktu padat.`,
+            `Sistem Stasiun / Kartu Tantangan Singkat: Bagi latihan "${materi}" menjadi 2–3 pos tantangan ringkas berdurasi 5 menit per pos agar ritme belajar terasa dinamis dan tepat waktu.`
+        ];
+        areaBelumTercatat = [
+            'Tahapan pembelajaran yang memakan waktu berlebih',
+            'Tingkat ketercapaian tujuan belajar hari ini',
+            'Rencana kelanjutan materi pada pertemuan berikutnya'
+        ];
+        keterbatasan = `Catatan guru masih ringkas ("${note}"), sehingga distribusi waktu tiap tahapan KBM belum terlihat secara menyeluruh.`;
+        catatanUntukGuru = 'Terima kasih telah mencatat kendala waktu dalam jurnal! Dengan menyisipkan mini-kuis pembuka dan penutup 3 menit, kelas tetap terasa seru dan terstruktur meski durasi belajar padat.';
+    } else {
+        pertanyaanPemandu = [
+            `Bagaimana respons dan antusiasme siswa saat mempelajari materi "${materi}"? Apakah ada konsep yang paling sering ditanyakan?`,
+            `Metode atau aktivitas pembelajaran apa yang Anda gunakan hari ini (misalnya ceramah, diskusi, game, atau praktik), dan seberapa aktif siswa terlibat?`,
+            `Berapa perkiraan proporsi siswa yang sudah memahami materi "${materi}" dibandingkan yang masih memerlukan pendampingan?`,
+            `Aktivitas interaktif apa yang ingin Anda tambahkan pada pertemuan ${mapel} berikutnya agar suasana kelas semakin hidup dan bermakna?`
+        ];
+        saranSuasanaKelas = [
+            `Ice Breaking Pemantik Rasa Ingin Tahu: Buka kelas 3 menit dengan teka-teki, polling singkat, atau fakta unik yang berkaitan dengan "${materi}" agar perhatian siswa langsung terkunci sejak awal.`,
+            `Kuis Interaktif Singkat (Kahoot / Quizizz / Tebak Cepat): Sisipkan 3–5 soal kuis ringan di tengah atau akhir sesi dengan sistem poin atau apresiasi sederhana supaya kelas terasa lebih seru dan kompetitif secara sehat.`,
+            `Mini-Game Kelompok / Studi Kasus Nyata: Ajak siswa berkelompok memecahkan tantangan singkat atau simulasi kasus nyata terkait "${materi}" agar mereka belajar sambil berinteraksi aktif.`,
+            `Variasikan Ritme Belajar: Padukan penjelasan singkat (maksimal 10–15 menit) dengan tanya jawab berhadiah poin atau praktik langsung agar siswa tidak cepat jenuh.`
+        ];
+        areaBelumTercatat = [
+            'Kondisi dinamika dan energi suasana kelas',
+            'Respons dan tingkat keaktifan siswa',
+            'Hambatan atau kendala selama KBM',
+            'Rencana aktivitas dan tindak lanjut pertemuan berikutnya'
+        ];
+        keterbatasan = note
+            ? `Catatan kondisi kelas masih sangat ringkas ("${note}"), sehingga analisis kualitas pembelajaran secara mendalam belum dapat dilakukan.`
+            : 'Jurnal belum memuat catatan kondisi kelas atau respons siswa, sehingga analisis kualitas pembelajaran secara mendalam belum dapat dilakukan.';
+        catatanUntukGuru = 'Jurnal Anda telah mencatat materi dan jadwal KBM dengan rapi! Selain menambahkan catatan singkat respons siswa di pertemuan berikutnya, coba sisipkan ice breaking, game kelompok, atau kuis singkat agar suasana kelas semakin seru dan kualitas belajar mengajar makin meningkat.';
+    }
+
+    return {
+        pemandu_refleksi: {
+            pertanyaan_pemandu: pertanyaanPemandu,
+            saran_suasana_kelas: saranSuasanaKelas,
+            area_belum_tercatat: areaBelumTercatat
+        },
+        keterbatasan_analisis: keterbatasan,
+        catatan_untuk_guru: catatanUntukGuru
+    };
+}
+
+/**
+ * Pastikan hasil Mode A (termasuk cache lama di DB) selalu memiliki saran_suasana_kelas.
+ */
+function ensureModeASuggestions(analysis, jurnal = {}) {
+    if (!analysis || analysis.mode !== 'pemandu_refleksi') {
+        return analysis;
+    }
+
+    const sanitizedCatatan = anonymizeStudentNames(jurnal.catatan || '');
+    const guide = buildModeAReflectionGuide(jurnal, sanitizedCatatan);
+    const pr = analysis.pemandu_refleksi || {};
+
+    const hasFunSuggestions = Array.isArray(pr.saran_suasana_kelas) && pr.saran_suasana_kelas.length > 0;
+    const hasGuidingQuestions = Array.isArray(pr.pertanyaan_pemandu) && pr.pertanyaan_pemandu.length > 0;
+    const hasUnrecordedAreas = Array.isArray(pr.area_belum_tercatat) && pr.area_belum_tercatat.length > 0;
+
+    return {
+        ...analysis,
+        pemandu_refleksi: {
+            pertanyaan_pemandu: hasGuidingQuestions ? pr.pertanyaan_pemandu : guide.pemandu_refleksi.pertanyaan_pemandu,
+            saran_suasana_kelas: hasFunSuggestions ? pr.saran_suasana_kelas : guide.pemandu_refleksi.saran_suasana_kelas,
+            area_belum_tercatat: hasUnrecordedAreas ? pr.area_belum_tercatat : guide.pemandu_refleksi.area_belum_tercatat
+        }
+    };
+}
+
+/**
  * Ekstrak JSON dari teks balasan AI dan validasi strukturnya
  */
 function extractAndValidateJson(rawText, richness, jurnal, sanitizedCatatan) {
@@ -456,7 +624,7 @@ function extractAndValidateJson(rawText, richness, jurnal, sanitizedCatatan) {
         if (!data.richness.level) data.richness.level = richness.level;
         if (!data.richness.alasan) data.richness.alasan = richness.alasan;
 
-        return data;
+        return ensureModeASuggestions(data, { ...jurnal, catatan: sanitizedCatatan });
     } catch (e) {
         console.warn('[JIM AI] Gagal mem-parse JSON hasil Gemini:', e.message);
         return null;
@@ -489,22 +657,10 @@ function generateFallbackAnalysis(jurnal, richness, sanitizedCatatan) {
     };
 
     if (mode === 'pemandu_refleksi') {
-        baseResult.pemandu_refleksi = {
-            pertanyaan_pemandu: [
-                `Bagaimana respons dan antusiasme siswa saat mempelajari materi "${materi}"? Apakah ada konsep yang paling sering ditanyakan?`,
-                `Metode atau aktivitas pembelajaran apa yang Anda gunakan hari ini (misalnya ceramah, diskusi, atau latihan), dan seberapa efektif keterlibatan siswa?`,
-                `Berapa perkiraan proporsi siswa yang telah memahami materi dengan baik dibandingkan yang masih membutuhkan bimbingan tambahan?`,
-                `Jika Anda mengajar materi ini kembali di kelas lain atau pertemuan berikutnya, hal apa yang ingin Anda sesuaikan atau perbaiki?`
-            ],
-            area_belum_tercatat: [
-                'Kondisi dinamika atau suasana kelas',
-                'Respons dan tingkat keaktifan siswa',
-                'Hambatan atau kendala selama KBM',
-                'Rencana tindak lanjut untuk pertemuan berikutnya'
-            ]
-        };
-        baseResult.keterbatasan_analisis = 'Jurnal belum memuat informasi kondisi kelas atau respons siswa. Analisis kualitas pembelajaran tidak dapat dilakukan secara substantif. Umpan balik disediakan dalam bentuk pertanyaan pemandu reflektif.';
-        baseResult.catatan_untuk_guru = 'Jurnal Anda telah mencatat materi dan jadwal KBM dengan rapi. Menambahkan catatan singkat mengenai respons siswa akan membuat refleksi pembelajaran jauh lebih bermakna.';
+        const guide = buildModeAReflectionGuide(jurnal, sanitizedCatatan);
+        baseResult.pemandu_refleksi = guide.pemandu_refleksi;
+        baseResult.keterbatasan_analisis = guide.keterbatasan_analisis;
+        baseResult.catatan_untuk_guru = guide.catatan_untuk_guru;
     } else if (mode === 'analisis_terbatas') {
         const obs = [];
         obs.push(`Guru mengajarkan materi "${materi}" pada mata pelajaran ${mapel}.`);
@@ -713,6 +869,8 @@ module.exports = {
     SYSTEM_PROMPT_JIM,
     evaluateJournalRichness,
     anonymizeStudentNames,
+    buildModeAReflectionGuide,
+    ensureModeASuggestions,
     analyzeJournalWithGemini,
     generateFallbackAnalysis,
     aggregateCurriculumInsights

@@ -79,7 +79,7 @@
             <!-- Top Bar -->
             <header class="top-bar">
                 <div class="d-flex align-items-center gap-3">
-                    <button class="btn btn-outline" onclick="toggleSidebar()">
+                    <button class="btn btn-outline sidebar-toggle-btn d-lg-flex d-none" onclick="toggleSidebar()">
                         <i class="bi bi-list"></i>
                     </button>
                     <div class="page-info">
@@ -441,12 +441,12 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/auth-utils.js"></script>
     <script>
-        const token = localStorage.getItem('token');
-        const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { token: '', userData: {} };
+        const token = authSession.token;
+        const userData = authSession.userData;
         let activeTab = 'harian';
-
-        if (!token || userData.role !== 'admin') window.location.href = 'index.html';
 
         // UI Setup
         document.getElementById('user-name').textContent = userData.nama || 'Admin';
@@ -1235,5 +1235,33 @@
             toast.show();
         }
     </script>
+    
+    <!-- Mobile Bottom Navigation -->
+    <nav class="admin-mobile-nav" aria-label="Navigasi cepat panel admin">
+        <a href="admin.html" class="admin-mobile-nav-btn">
+            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+            <span>Dashboard</span>
+        </a>
+        <a href="admin-master-data.html" class="admin-mobile-nav-btn">
+            <i class="bi bi-database" aria-hidden="true"></i>
+            <span>Master Data</span>
+        </a>
+        <a href="admin-rekap.html" class="admin-mobile-nav-btn active" aria-current="page">
+            <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+            <span>Rekap</span>
+        </a>
+        <a href="admin-whatsapp.html" class="admin-mobile-nav-btn">
+            <i class="bi bi-whatsapp" aria-hidden="true"></i>
+            <span>WA Status</span>
+        </a>
+        <button type="button" class="admin-mobile-nav-btn" data-bs-toggle="modal" data-bs-target="#profileModal">
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
+            <span>Akun</span>
+        </button>
+        <button type="button" class="admin-mobile-nav-btn" onclick="logout()">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+            <span>Logout</span>
+        </button>
+    </nav>
 </body>
 </html>
