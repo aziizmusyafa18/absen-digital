@@ -1,18 +1,26 @@
 const { Op } = require('sequelize');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { Siswa, Absensi, Jurnal, Kelas } = require('../models');
+const { TTLCache, generateGeminiText, mapWithConcurrency } = require('./aiClient');
 
-/**
- * Inisialisasi model Gemini dengan fallback berjenjang
- */
-function getGenerativeModel() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === 'dummy_key') {
-        throw new Error('GEMINI_API_KEY belum dikonfigurasi di file .env');
+const studentAnalysisCache = new TTLCache(300);
+const classAnalysisCache = new TTLCache(100);
+
+function clearPatternAnalysisCache(kelasId = null) {
+    if (kelasId) {
+        classAnalysisCache.clearPrefix(`kelas:${kelasId}:`);
+    } else {
+        classAnalysisCache.clearPrefix('');
+        studentAnalysisCache.clearPrefix('');
     }
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const preferredModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    return { genAI, preferredModel };
+}
+
+function getDateWindow(weeks = 4) {
+    const endDate = new Date();
+    endDate.setHours(23, 59, 59, 999);
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - (weeks * 7));
+    startDate.setHours(0, 0, 0, 0);
+    return { startDate, endDate };
 }
 
 /**
@@ -365,29 +373,27 @@ FORMAT OUTPUT WAJIB BERUPA JSON VALID (tanpa teks di luar JSON) dengan struktur 
 
     let aiResult = null;
     try {
-        const { genAI, preferredModel } = getGenerativeModel();
-        const modelsToTry = [preferredModel, 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-1.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
+        const { text: rawText } = await generateGeminiText(prompt, {
+            timeoutMs: 9000,
+            temperature: 0.3,
+            maxOutputTokens: 1200,
+            tag: 'AttendancePatternAI'
+        });
 
-        for (const modelName of modelsToTry) {
-            try {
-                const model = genAI.getGenerativeModel({ model: modelName });
-                const result = await model.generateContent(prompt);
-                const rawText = result.response.text().trim();
-
-                // Bersihkan Markdown triple backticks jika ada
-                let cleanJson = rawText;
-                if (cleanJson.startsWith('```')) {
-                    cleanJson = cleanJson.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```$/, '').trim();
-                }
-
-                aiResult = JSON.parse(cleanJson);
-                break;
-            } catch (err) {
-                console.warn(`[AttendancePatternAI] Model ${modelName} gagal: ${err.message}. Mencoba model lain...`);
-            }
+        // Bersihkan Markdown triple backticks atau teks sebelum/sesudah JSON
+        let cleanJson = rawText;
+        if (cleanJson.includes('```')) {
+            cleanJson = cleanJson.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```[\s\S]*$/, '').trim();
         }
+        const firstBrace = cleanJson.indexOf('{');
+        const lastBrace = cleanJson.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+            cleanJson = cleanJson.slice(firstBrace, lastBrace + 1);
+        }
+
+        aiResult = JSON.parse(cleanJson);
     } catch (e) {
-        console.error('[AttendancePatternAI] Gagal menghubungi Gemini API:', e.message);
+        console.warn('[AttendancePatternAI] Menggunakan fallback heuristik:', e.message);
     }
 
     // Jika AI berhasil dan output valid
@@ -472,9 +478,19 @@ function generateHeuristicAnalysisResponse(studentData, heuristic) {
 }
 
 /**
- * Analisis seluruh siswa dalam satu kelas untuk mendeteksi siswa berisiko secara kolektif
+ * Analisis seluruh siswa dalam satu kelas secara efisien (1 batch query DB + parallel AI with concurrency limit + TTL cache)
  */
-async function analyzeClassAttendancePatterns(kelasId, weeks = 4) {
+async function analyzeClassAttendancePatterns(kelasId, weeks = 4, options = {}) {
+    const safeWeeks = Math.min(12, Math.max(1, parseInt(weeks, 10) || 4));
+    const cacheKey = `kelas:${kelasId}:w:${safeWeeks}:full:${Boolean(options.fullAi)}`;
+
+    if (!options.force) {
+        const cached = classAnalysisCache.get(cacheKey);
+        if (cached) {
+            return { ...cached, cached: true };
+        }
+    }
+
     const kelas = await Kelas.findByPk(kelasId, {
         include: [{
             model: Siswa,
@@ -487,54 +503,129 @@ async function analyzeClassAttendancePatterns(kelasId, weeks = 4) {
     }
 
     const siswaList = (kelas.Siswas || []).filter(s => s.status !== 'nonaktif');
-    const hasilAnalisisSiswa = [];
+    const siswaIds = siswaList.map(s => s.id);
+    const { startDate, endDate } = getDateWindow(safeWeeks);
+    const periode = {
+        minggu: safeWeeks,
+        dari: startDate.toISOString().split('T')[0],
+        sampai: endDate.toISOString().split('T')[0]
+    };
+
+    // 1 batch query untuk semua absensi kelas pada rentang minggu tersebut (menggantikan N+1 query!)
+    const absensiBySiswa = new Map();
+    if (siswaIds.length > 0) {
+        const allAbsensi = await Absensi.findAll({
+            where: {
+                siswa_id: { [Op.in]: siswaIds }
+            },
+            include: [{
+                model: Jurnal,
+                where: {
+                    tanggal: { [Op.between]: [startDate, endDate] }
+                },
+                attributes: ['id', 'tanggal', 'jam_mulai', 'jam_selesai', 'mata_pelajaran', 'status_masuk', 'menit_keterlambatan', 'catatan']
+            }],
+            order: [[Jurnal, 'tanggal', 'ASC'], [Jurnal, 'jam_mulai', 'ASC']]
+        });
+
+        for (const a of allAbsensi) {
+            if (!absensiBySiswa.has(a.siswa_id)) {
+                absensiBySiswa.set(a.siswa_id, []);
+            }
+            absensiBySiswa.get(a.siswa_id).push(a);
+        }
+    }
+
+    // Evaluasi statistik & heuristik secara sinkron untuk semua siswa (instan)
+    const preparedStudents = siswaList.map((s) => {
+        const absensiSiswa = absensiBySiswa.get(s.id) || [];
+        const stats = calculateAttendanceStatistics(absensiSiswa, startDate, endDate, safeWeeks);
+        const heuristic = detectHeuristicPatterns(stats);
+
+        const studentData = {
+            siswa: {
+                id: s.id,
+                nama: s.nama,
+                nis: s.nis,
+                kelas: kelas.nama,
+                no_hp_ortu: s.no_hp_ortu
+            },
+            periode,
+            stats
+        };
+
+        return { s, studentData, stats, heuristic };
+    });
+
+    // Pilih kandidat siswa berisiko untuk analisis Gemini AI (urutkan skor tertinggi dulu, batasi concurrency)
+    const maxGeminiCandidates = options.fullAi ? preparedStudents.length : 6;
+    const riskCandidates = preparedStudents
+        .filter(item => item.heuristic.riskLevel === 'TINGGI' || item.heuristic.riskLevel === 'SEDANG')
+        .sort((a, b) => b.heuristic.riskScore - a.heuristic.riskScore)
+        .slice(0, maxGeminiCandidates);
+
+    const geminiTargetIds = new Set(riskCandidates.map(item => item.s.id));
+    const aiResultsMap = new Map();
+
+    // Jalankan panggilan Gemini AI secara paralel terbatas (max 3 sekaligus) + per-student cache
+    await mapWithConcurrency(riskCandidates, 3, async (item) => {
+        const st = item.stats;
+        const studentCacheKey = `siswa:${item.s.id}:w:${safeWeeks}:s:${st.total_sesi}:${st.total_hadir}:${st.total_alpa}:${st.total_izin}`;
+        const cachedStudent = !options.force ? studentAnalysisCache.get(studentCacheKey) : null;
+
+        if (cachedStudent) {
+            aiResultsMap.set(item.s.id, cachedStudent);
+            return;
+        }
+
+        const detail = await analyzeAttendanceWithGemini(item.studentData);
+        studentAnalysisCache.set(studentCacheKey, detail, 5 * 60 * 1000);
+        aiResultsMap.set(item.s.id, detail);
+    });
 
     let totalTinggi = 0;
     let totalSedang = 0;
     let totalRendah = 0;
     let totalAman = 0;
+    let geminiCount = 0;
+    let heuristicCount = 0;
 
-    for (const s of siswaList) {
-        try {
-            const dataSiswa = await getStudentAttendanceData(s.id, weeks);
-            // Untuk pemindaian cepat kelas, gunakan evaluasi pola (gabungan heuristik + AI untuk yang berisiko)
-            const heuristic = detectHeuristicPatterns(dataSiswa.stats);
+    const hasilAnalisisSiswa = preparedStudents.map(({ s, studentData, stats, heuristic }) => {
+        const detailAnalisis = geminiTargetIds.has(s.id) && aiResultsMap.has(s.id)
+            ? aiResultsMap.get(s.id)
+            : generateHeuristicAnalysisResponse(studentData, heuristic);
 
-            let detailAnalisis;
-            // Jika ada indikasi risiko (SEDANG / TINGGI), lakukan analisis mendalam via Gemini
-            if (heuristic.riskLevel === 'TINGGI' || heuristic.riskLevel === 'SEDANG') {
-                detailAnalisis = await analyzeAttendanceWithGemini(dataSiswa);
-            } else {
-                detailAnalisis = generateHeuristicAnalysisResponse(dataSiswa, heuristic);
-            }
+        if (detailAnalisis.source === 'gemini-ai') geminiCount++;
+        else heuristicCount++;
 
-            const risiko = detailAnalisis.analisis.tingkat_risiko;
-            if (risiko === 'TINGGI') totalTinggi++;
-            else if (risiko === 'SEDANG') totalSedang++;
-            else if (risiko === 'RENDAH') totalRendah++;
-            else totalAman++;
+        const risiko = detailAnalisis.analisis.tingkat_risiko;
+        if (risiko === 'TINGGI') totalTinggi++;
+        else if (risiko === 'SEDANG') totalSedang++;
+        else if (risiko === 'RENDAH') totalRendah++;
+        else totalAman++;
 
-            hasilAnalisisSiswa.push({
-                siswa_id: s.id,
-                nama: s.nama,
-                nis: s.nis,
-                no_hp_ortu: s.no_hp_ortu,
-                persentase_hadir: dataSiswa.stats.persentase_hadir,
-                total_alpa: dataSiswa.stats.total_alpa,
-                total_izin: dataSiswa.stats.total_izin,
-                streak_alpa: dataSiswa.stats.max_streak_alpa,
-                tingkat_risiko: risiko,
-                skor_risiko: detailAnalisis.analisis.skor_risiko,
-                pola_terdeteksi: detailAnalisis.analisis.pola_terdeteksi,
-                ringkasan_naratif: detailAnalisis.analisis.ringkasan_naratif,
-                rekomendasi_bk: detailAnalisis.analisis.rekomendasi_bk,
-                rekomendasi_wali_kelas: detailAnalisis.analisis.rekomendasi_wali_kelas,
-                draft_pesan_ortu: detailAnalisis.analisis.draft_pesan_ortu
-            });
-        } catch (err) {
-            console.error(`Gagal analisis siswa ID ${s.id}:`, err.message);
-        }
-    }
+        return {
+            siswa_id: s.id,
+            nama: s.nama,
+            nis: s.nis,
+            no_hp_ortu: s.no_hp_ortu,
+            persentase_hadir: stats.persentase_hadir,
+            total_sesi: stats.total_sesi,
+            total_hadir: stats.total_hadir,
+            total_alpa: stats.total_alpa,
+            total_izin: stats.total_izin,
+            streak_alpa: stats.max_streak_alpa,
+            tingkat_risiko: risiko,
+            skor_risiko: detailAnalisis.analisis.skor_risiko,
+            pola_terdeteksi: detailAnalisis.analisis.pola_terdeteksi,
+            ringkasan_naratif: detailAnalisis.analisis.ringkasan_naratif,
+            indikator_kunci: detailAnalisis.analisis.indikator_kunci || [],
+            rekomendasi_bk: detailAnalisis.analisis.rekomendasi_bk,
+            rekomendasi_wali_kelas: detailAnalisis.analisis.rekomendasi_wali_kelas,
+            draft_pesan_ortu: detailAnalisis.analisis.draft_pesan_ortu,
+            source: detailAnalisis.source
+        };
+    });
 
     // Urutkan siswa berdasarkan risiko tertinggi dahulu
     const riskPriority = { 'TINGGI': 3, 'SEDANG': 2, 'RENDAH': 1, 'AMAN': 0 };
@@ -544,14 +635,20 @@ async function analyzeClassAttendancePatterns(kelasId, weeks = 4) {
         return (b.skor_risiko || 0) - (a.skor_risiko || 0);
     });
 
-    return {
+    const responsePayload = {
         kelas: {
             id: kelas.id,
             nama: kelas.nama,
             tingkat: kelas.tingkat,
             tahun_ajaran: kelas.tahun_ajaran
         },
-        periode_minggu: weeks,
+        periode_minggu: safeWeeks,
+        periode,
+        generated_at: new Date().toISOString(),
+        source_summary: {
+            gemini_ai: geminiCount,
+            heuristic_engine: heuristicCount
+        },
         ringkasan: {
             total_siswa: siswaList.length,
             total_berisiko_tinggi: totalTinggi,
@@ -562,6 +659,9 @@ async function analyzeClassAttendancePatterns(kelasId, weeks = 4) {
         },
         siswa: hasilAnalisisSiswa
     };
+
+    classAnalysisCache.set(cacheKey, responsePayload, 2 * 60 * 1000);
+    return { ...responsePayload, cached: false };
 }
 
 module.exports = {
@@ -569,5 +669,6 @@ module.exports = {
     calculateAttendanceStatistics,
     detectHeuristicPatterns,
     analyzeAttendanceWithGemini,
-    analyzeClassAttendancePatterns
+    analyzeClassAttendancePatterns,
+    clearPatternAnalysisCache
 };

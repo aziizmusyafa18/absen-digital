@@ -70,6 +70,21 @@ const initializeDatabase = async () => {
       if (colsNamaOrtu.length === 0) {
         await sequelize.query("ALTER TABLE `siswa` ADD COLUMN `nama_ortu` VARCHAR(255) NULL");
       }
+
+      // Pastikan indeks komposit penting untuk percepatan query dashboard guru tersedia
+      const ensureIndex = async (table, indexName, createSql) => {
+        const [rows] = await sequelize.query(`SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`, {
+          replacements: [indexName],
+        });
+        if (!rows || rows.length === 0) {
+          await sequelize.query(createSql);
+        }
+      };
+      await ensureIndex('jurnal', 'idx_jurnal_guru_tanggal', 'CREATE INDEX idx_jurnal_guru_tanggal ON `jurnal` (`guru_id`, `tanggal`)');
+      await ensureIndex('jurnal', 'idx_jurnal_guru_created', 'CREATE INDEX idx_jurnal_guru_created ON `jurnal` (`guru_id`, `createdAt`)');
+      await ensureIndex('nilai', 'idx_nilai_guru_created', 'CREATE INDEX idx_nilai_guru_created ON `nilai` (`guru_id`, `createdAt`)');
+      await ensureIndex('nilai', 'idx_nilai_guru_kelas_mapel', 'CREATE INDEX idx_nilai_guru_kelas_mapel ON `nilai` (`guru_id`, `kelas_id`, `mata_pelajaran`(100))');
+      await ensureIndex('siswa', 'idx_siswa_kelas_status_nama', 'CREATE INDEX idx_siswa_kelas_status_nama ON `siswa` (`kelas_id`, `status`(32), `nama`(100))');
     } catch (colErr) {
       console.warn('⚠️ Warning checking/adding schema columns:', colErr.message);
     }

@@ -1,5 +1,8 @@
-const { Siswa, Absensi, Jurnal, Kelas, GuruKelas, OrangTua, sequelize } = require('../models');
+const { Siswa, Absensi, Jurnal, Kelas, GuruKelas, OrangTua, Nilai } = require('../models');
 const { Op } = require('sequelize');
+const { TTLCache } = require('./aiClient');
+
+const accessibleSiswaCache = new TTLCache(200);
 
 const QUERY_STOPWORDS = new Set([
   'kehadiran', 'absensi', 'absen', 'persentase', 'jurnal', 'materi', 'mapel',
@@ -36,43 +39,63 @@ function extractCandidateNameTokens(message) {
 }
 
 async function getAccessibleSiswaList(userId, userRole, limit = 200) {
+  const cacheKey = `acc:${userRole}:${userId}:${limit}`;
+  const cached = accessibleSiswaCache.get(cacheKey);
+  if (cached) return cached;
+
   const baseInclude = [{ model: Kelas, attributes: ['id', 'nama'] }];
+  let result = [];
 
   if (userRole === 'admin') {
-    return Siswa.findAll({
+    result = await Siswa.findAll({
+      attributes: ['id', 'nama', 'nis', 'kelas_id'],
       include: baseInclude,
       order: [['nama', 'ASC']],
       limit
     });
-  }
-
-  if (userRole === 'guru') {
+  } else if (userRole === 'guru') {
     const guruKelas = await GuruKelas.findAll({
       where: { guru_id: userId },
-      attributes: ['kelas_id']
+      attributes: ['kelas_id'],
+      raw: true
     });
     const kelasIds = [...new Set(guruKelas.map(gk => gk.kelas_id).filter(Boolean))];
-    if (kelasIds.length === 0) return [];
-    return Siswa.findAll({
-      where: { kelas_id: { [Op.in]: kelasIds } },
-      include: baseInclude,
-      order: [['nama', 'ASC']],
-      limit
-    });
-  }
-
-  if (userRole === 'ortu') {
+    if (kelasIds.length > 0) {
+      result = await Siswa.findAll({
+        where: {
+          kelas_id: { [Op.in]: kelasIds },
+          status: { [Op.ne]: 'nonaktif' }
+        },
+        attributes: ['id', 'nama', 'nis', 'kelas_id'],
+        include: baseInclude,
+        order: [['nama', 'ASC']],
+        limit
+      });
+    } else {
+      // Guru belum memiliki penugasan kelas: jangan tampilkan daftar kosong,
+      // konsisten dengan endpoint /guru/kelas yang fallback ke seluruh kelas.
+      result = await Siswa.findAll({
+        where: { status: { [Op.ne]: 'nonaktif' } },
+        attributes: ['id', 'nama', 'nis', 'kelas_id'],
+        include: baseInclude,
+        order: [['nama', 'ASC']],
+        limit
+      });
+    }
+  } else if (userRole === 'ortu') {
     const ortuSiswa = await OrangTua.findOne({
       where: { id: userId },
       include: [{
         model: Siswa,
+        attributes: ['id', 'nama', 'nis', 'kelas_id'],
         include: baseInclude
       }]
     });
-    return (ortuSiswa && ortuSiswa.Siswas) ? ortuSiswa.Siswas : [];
+    result = (ortuSiswa && ortuSiswa.Siswas) ? ortuSiswa.Siswas : [];
   }
 
-  return [];
+  accessibleSiswaCache.set(cacheKey, result, 60 * 1000);
+  return result;
 }
 
 /**
@@ -233,6 +256,11 @@ async function verifySiswaAccess(siswaId, userId, userRole) {
     }
 
     case 'guru': {
+      const totalAssigned = await GuruKelas.count({ where: { guru_id: userId } });
+      if (totalAssigned === 0) {
+        // Guru tanpa penugasan GuruKelas: izinkan (konsisten dengan fallback kelas).
+        return { hasAccess: true, siswa, error: null };
+      }
       const guruKelas = await GuruKelas.findOne({
         where: {
           guru_id: userId,
@@ -260,66 +288,50 @@ async function getSiswaWeeklyActivity(siswaId) {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(today.getDate() - 7);
 
-  const absensi = await Absensi.findAll({
-    where: {
-      siswa_id: siswaId,
-      createdAt: {
-        [Op.between]: [sevenDaysAgo, today]
-      }
-    },
+  const jurnalInclude = [{
+    model: Jurnal,
+    attributes: [
+      'id', 'tanggal', 'jam_mulai', 'jam_selesai',
+      'mata_pelajaran', 'materi', 'catatan',
+      'status_masuk', 'menit_keterlambatan'
+    ],
     include: [{
-      model: Jurnal,
-      attributes: [
-        'id', 'tanggal', 'jam_mulai', 'jam_selesai',
-        'mata_pelajaran', 'materi', 'catatan',
-        'status_masuk', 'menit_keterlambatan'
-      ],
-      include: [{
-        model: Kelas,
-        as: 'Kelas',
-        attributes: ['nama']
-      }]
-    }],
-    order: [['createdAt', 'DESC']]
-  });
+      model: Kelas,
+      as: 'Kelas',
+      attributes: ['nama']
+    }]
+  }];
+
+  const [absensi, nilaiList] = await Promise.all([
+    Absensi.findAll({
+      where: {
+        siswa_id: siswaId,
+        createdAt: { [Op.between]: [sevenDaysAgo, today] }
+      },
+      include: jurnalInclude,
+      order: [['createdAt', 'DESC']]
+    }),
+    Nilai.findAll({
+      where: { siswa_id: siswaId },
+      order: [['tanggal', 'DESC'], ['createdAt', 'DESC']],
+      limit: 10
+    }).catch((err) => {
+      console.warn('[academicContext] Gagal mengambil nilai:', err.message);
+      return [];
+    })
+  ]);
 
   // Jika tidak ada data dalam 7 hari terakhir, ambil data terbaru (maksimal 10)
   let dataToUse = absensi;
   let infoNote = '';
   if (absensi.length === 0) {
-    const latestAbsensi = await Absensi.findAll({
+    dataToUse = await Absensi.findAll({
       where: { siswa_id: siswaId },
-      include: [{
-        model: Jurnal,
-        attributes: [
-          'id', 'tanggal', 'jam_mulai', 'jam_selesai',
-          'mata_pelajaran', 'materi', 'catatan',
-          'status_masuk', 'menit_keterlambatan'
-        ],
-        include: [{
-          model: Kelas,
-          as: 'Kelas',
-          attributes: ['nama']
-        }]
-      }],
+      include: jurnalInclude,
       order: [['createdAt', 'DESC']],
       limit: 10
     });
-    dataToUse = latestAbsensi;
     infoNote = '\nCatatan: Tidak ada data keaktifan dalam 7 hari terakhir. Data di bawah adalah data keaktifan terbaru yang tersedia.';
-  }
-
-  // Ambil juga data nilai terbaru siswa (jika ada)
-  let nilaiList = [];
-  try {
-    const { Nilai } = require('../models');
-    nilaiList = await Nilai.findAll({
-      where: { siswa_id: siswaId },
-      order: [['tanggal', 'DESC'], ['createdAt', 'DESC']],
-      limit: 10
-    });
-  } catch (err) {
-    console.warn('[academicContext] Gagal mengambil nilai:', err.message);
   }
 
   return { absensi: dataToUse, infoNote, nilai: nilaiList };

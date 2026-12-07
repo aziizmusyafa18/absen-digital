@@ -3,8 +3,6 @@
    Theme: Biru Dinas (Official Government Blue)
    ===================================================== */
 
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
-
 :root {
   /* Color Palette - Biru Dinas Professional */
   --primary-color: #1e3a8a; /* Deep Official Blue */
@@ -779,14 +777,6 @@ body {
     font-size: 0.78rem;
   }
 
-  .login-card-pro {
-    padding: 2rem 1.5rem;
-    max-width: 100%;
-  }
-  .login-header-pro h2 {
-    font-size: 1.4rem;
-  }
-
   .table-custom th,
   .table-custom td {
     padding: 0.75rem 0.65rem;
@@ -852,21 +842,6 @@ body {
   }
   .sidebar-brand h5 {
     font-size: 1rem;
-  }
-
-  .login-body {
-    padding: 1rem;
-  }
-  .login-card-pro {
-    padding: 1.75rem 1.15rem;
-    border-radius: var(--radius-lg);
-  }
-  
-  .login-header-pro {
-    margin-bottom: 1.75rem;
-  }
-  .login-header-pro h2 {
-    font-size: 1.3rem;
   }
 
   .card {
@@ -1093,7 +1068,6 @@ body {
    ==================================================== */
 
 /* Enhanced Typography - Display font for headings */
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap");
 
 h1,
 h2,
@@ -1101,8 +1075,7 @@ h3,
 h4,
 .page-info h4,
 .card-title,
-.stat-details h3,
-.login-header-pro h2 {
+.stat-details h3 {
   font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
   letter-spacing: -0.02em;
 }
@@ -1120,8 +1093,7 @@ h4,
 }
 
 .app-container,
-.main-content,
-.login-card-pro {
+.main-content {
   animation: pageFadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
@@ -2309,67 +2281,509 @@ h4,
 }
 
 /* =====================================================
-   LOGIN PAGE SPECIFIC (Glassmorphism minimalist)
+   LOGIN PAGE - Jejak Kehadiran
+   Split stage: brand panel with a live WIB clock orbit,
+   form panel on the right. The orbit reads as a minute
+   hand, tying the motion to attendance time.
    ===================================================== */
 .login-body {
-  background: var(--primary-dark);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-main);
+  display: block;
+}
+
+/* The login page is taller than the viewport on small phones,
+   so it has to opt out of the global no-scroll layout. */
+html.login-html,
+html.login-html body.login-body {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.login-stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+}
+
+.login-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(2rem, 5vw, 4.5rem);
+  overflow: hidden;
+  color: var(--text-white);
+  background: linear-gradient(160deg, #16224a 0%, #1e3a8a 100%);
+}
+
+.login-brand-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  animation: loginBrandIn 0.55s ease both;
+}
+
+.login-brand-logo {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.login-brand-name {
+  display: block;
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.login-brand-kicker {
+  display: block;
+  margin-top: 0.15rem;
+  color: #bfdbfe;
+  font-size: 0.78rem;
+}
+
+.login-brand-main {
+  max-width: 34rem;
+  animation: loginBrandIn 0.6s ease 0.08s both;
+}
+
+.login-brand-lead {
+  margin: 0 0 0.9rem;
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(1.85rem, 3.6vw, 2.9rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.login-brand-text {
+  margin: 0;
+  max-width: 30rem;
+  color: rgba(219, 234, 254, 0.82);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.login-orbit-wrap {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  margin-top: clamp(1.75rem, 4vh, 2.75rem);
+  animation: loginOrbitIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.login-orbit {
+  --orbit-size: clamp(200px, 24vw, 272px);
+  position: relative;
+  display: grid;
+  width: var(--orbit-size);
+  height: var(--orbit-size);
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.login-orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(191, 219, 254, 0.2);
+  border-radius: 50%;
+}
+
+.login-orbit-ticks {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -0.5deg,
+    rgba(191, 219, 254, 0.6) 0deg 0.8deg,
+    transparent 0.8deg 6deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  opacity: 0.55;
+}
+
+.login-orbit-arm {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--orbit-angle, 0deg));
+  transform-origin: center;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-orbit-arm::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  bottom: 50%;
+  left: 50%;
+  width: 1px;
+  margin-left: -0.5px;
+  background: linear-gradient(to top, rgba(147, 197, 253, 0), rgba(191, 219, 254, 0.6));
+}
+
+.login-orbit-dot {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #bfdbfe;
+  box-shadow: 0 0 0 6px rgba(147, 197, 253, 0.12), 0 0 18px rgba(147, 197, 253, 0.75);
+}
+
+.login-orbit-core {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 58%;
+  height: 58%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(191, 219, 254, 0.18);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #2b4b8f 0%, #16224a 72%);
+}
+
+.login-orbit-time {
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(1.6rem, 3.2vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-orbit-zone {
+  margin-top: 0.35rem;
+  color: #bfdbfe;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+}
+
+.login-orbit-caption {
+  margin: 0;
+  max-width: 14rem;
+  color: rgba(219, 234, 254, 0.75);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.login-orbit-caption strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.login-brand-foot {
+  margin: 0;
+  color: rgba(191, 219, 254, 0.78);
+  font-size: 0.8rem;
+  animation: loginBrandIn 0.55s ease 0.3s both;
+}
+
+.login-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
-  padding: 2rem;
-  position: relative;
-  overflow: hidden;
-}
-
-.login-body::before {
-  content: "";
-  position: absolute;
-  width: 500px;
-  height: 500px;
-  background: var(--primary-color);
-  filter: blur(150px);
-  border-radius: 50%;
-  top: -250px;
-  left: -250px;
-  opacity: 0.4;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  background: var(--bg-main);
 }
 
 .login-card-pro {
   width: 100%;
-  max-width: 440px;
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(20px);
-  border-radius: var(--radius-xl);
-  padding: 3rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  z-index: 10;
+  max-width: 430px;
+  padding: clamp(1.75rem, 3.5vw, 2.75rem);
+  border: 1px solid var(--border-color);
+  border-radius: 22px;
+  background: var(--bg-surface);
+  box-shadow: 0 28px 60px -34px rgba(15, 23, 42, 0.4);
+  animation: loginCardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.login-header-pro {
-  text-align: center;
-  margin-bottom: 2.5rem;
+.login-form-head {
+  margin-bottom: 1.6rem;
 }
 
-.login-logo-pro {
-  width: 120px;
-  height: 120px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 1.5rem;
+.login-form-head h2 {
+  margin: 0 0 0.4rem;
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
 }
 
-.login-header-pro h2 {
-  font-size: 1.75rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-  color: var(--primary-dark);
-}
-
-.login-header-pro p {
+.login-form-head p {
+  margin: 0;
   color: var(--text-muted);
   font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.login-field {
+  margin-bottom: 1.1rem;
+}
+
+.login-input {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  padding: 0.35rem 0.4rem 0.35rem 0.85rem;
+  border: 1px solid #8291a5;
+  border-radius: 12px;
+  background: #f8fafc;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.login-input > i {
+  flex-shrink: 0;
+  color: #64748b;
+  font-size: 1.05rem;
+}
+
+.login-input .form-control {
+  min-width: 0;
+  padding: 0.4rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.95rem;
+}
+
+.login-input .form-control:focus {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.login-input:focus-within {
+  border-color: var(--primary-light);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.14);
+}
+
+.login-password-toggle {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  margin: -0.35rem 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.login-password-toggle:hover {
+  background: #e2e8f0;
+  color: var(--primary-color);
+}
+
+.login-password-toggle:active {
+  background: #cbd5e1;
+}
+
+.login-password-toggle:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.login-submit {
+  width: 100%;
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  border-radius: 12px;
+}
+
+.login-submit:focus-visible {
+  outline: 3px solid #1e40af;
+  outline-offset: 2px;
+}
+
+.login-input .form-control::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.login-form-foot {
+  margin: 1.35rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+@keyframes loginBrandIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginOrbitIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes loginCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .login-stage {
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+
+  .login-brand {
+    gap: 1rem;
+    padding: 1.1rem 1.25rem 1.35rem;
+    border-radius: 0 0 22px 22px;
+  }
+
+  .login-brand-head {
+    justify-content: flex-start;
+  }
+
+  .login-brand-logo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .login-brand-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: none;
+  }
+
+  .login-brand-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .login-brand-lead {
+    margin: 0;
+    font-size: clamp(1rem, 4vw, 1.25rem);
+  }
+
+  .login-brand-text,
+  .login-brand-foot,
+  .login-orbit-caption {
+    display: none;
+  }
+
+  .login-orbit-wrap {
+    flex-shrink: 0;
+    margin-top: 0;
+  }
+
+  .login-orbit {
+    --orbit-size: 100px;
+  }
+
+  .login-orbit-ticks {
+    inset: 6px;
+    opacity: 0.4;
+  }
+
+  .login-orbit-dot {
+    top: 5px;
+    width: 7px;
+    height: 7px;
+    margin-left: -3.5px;
+  }
+
+  .login-orbit-arm::before {
+    top: 9px;
+  }
+
+  .login-orbit-time {
+    font-size: 1rem;
+  }
+
+  .login-orbit-zone {
+    margin-top: 0.15rem;
+    font-size: 0.46rem;
+    letter-spacing: 0.16em;
+  }
+
+  .login-panel {
+    align-items: flex-start;
+    padding: 1.15rem 1.15rem 1.75rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .login-orbit {
+    --orbit-size: 88px;
+  }
+
+  .login-brand-lead {
+    font-size: 0.98rem;
+  }
+
+  .login-card-pro {
+    padding: 1.4rem 1.1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-orbit-arm,
+  .login-brand-head,
+  .login-brand-main,
+  .login-orbit-wrap,
+  .login-brand-foot,
+  .login-card-pro {
+    animation: none;
+  }
+
+  .login-orbit-arm {
+    transition: none;
+  }
 }
 
 /* =====================================================
@@ -3249,7 +3663,7 @@ h4,
     bottom: 0;
     left: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.2rem;
     padding: 0.35rem 0.45rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid #dbe3ed;
@@ -3275,6 +3689,7 @@ h4,
     font-weight: 600;
     line-height: 1.15;
     text-align: center;
+    white-space: nowrap;
     cursor: pointer;
     transition: color 160ms ease, background-color 160ms ease;
   }
@@ -3289,6 +3704,11 @@ h4,
     color: #1e3a8a;
   }
 
+  .guru-shell .guru-mobile-nav-btn:active {
+    background: #e2e8f0;
+    color: #1e3a8a;
+  }
+
   .guru-shell .guru-mobile-nav-btn.active,
   .guru-shell .guru-mobile-nav-btn[aria-current="page"] {
     background: #eff6ff;
@@ -3296,8 +3716,40 @@ h4,
     font-weight: 700;
   }
 
+  /* Garis pemisah menandai tombol akun, bukan dekorasi: 4 tab utama vs 2 aksi akun. */
+  .guru-shell .guru-mobile-nav-btn--account {
+    box-shadow: inset 1px 0 0 #dbe3ed;
+  }
+
+  .guru-shell .guru-mobile-nav-btn--danger {
+    color: #b91c1c;
+  }
+
+  .guru-shell .guru-mobile-nav-btn--danger:hover {
+    background: #fef2f2;
+    color: #991b1b;
+  }
+
+  .guru-shell .guru-mobile-nav-btn--danger:active {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
   .guru-shell .guru-workspace-body {
     padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 380px) {
+  .guru-shell .guru-mobile-nav {
+    padding-right: 0.3rem;
+    padding-left: 0.3rem;
+  }
+
+  .guru-shell .guru-mobile-nav-btn {
+    padding-right: 0.1rem;
+    padding-left: 0.1rem;
+    font-size: 0.68rem;
   }
 }
 
@@ -4167,6 +4619,12 @@ h4,
   background: rgba(245, 158, 11, 0.1);
   color: var(--warning-color);
   border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.risk-pill.rendah {
+  background: rgba(14, 165, 233, 0.1);
+  color: #0284c7;
+  border: 1px solid rgba(14, 165, 233, 0.25);
 }
 
 .risk-pill.aman {

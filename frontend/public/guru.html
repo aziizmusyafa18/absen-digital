@@ -4,10 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ADINDA - Workspace Guru</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="css/style.css?v=2.2" rel="stylesheet">
-    <script src="/socket.io/socket.io.js" defer></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    </noscript>
+    <link href="css/style.css?v=2.5" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var token = localStorage.getItem('token');
+                if (!token || token === 'null' || token === 'undefined') return;
+                var parts = token.split('.');
+                if (parts.length !== 3) return;
+                var payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+                if (payload && typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) return;
+                var rawUser = localStorage.getItem('userData');
+                if (rawUser) {
+                    var user = JSON.parse(rawUser);
+                    if (user && user.role && user.role !== 'guru') return;
+                }
+                var headers = { 'Authorization': 'Bearer ' + token };
+                window.__adindaPrefetch = {
+                    workspace: fetch('/api/guru/workspace', { headers: headers })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .catch(function () { return null; }),
+                    kelas: fetch('/api/guru/kelas', { headers: headers })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .catch(function () { return null; })
+                };
+            } catch (e) {}
+        })();
+    </script>
     <style>
         /* Chatbot Widget - Responsive & Non-blocking */
         .chat-widget { 
@@ -320,7 +353,110 @@
                             </section>
                         </div>
                     </div>
+
+                    <section class="panel-surface mt-4" aria-labelledby="heading-ws-history">
+                        <div class="panel-head">
+                            <div>
+                                <h2 class="panel-title" id="heading-ws-history">Riwayat Absensi Terakhir</h2>
+                                <p class="panel-subtitle">Rekap kehadiran (Hadir/Izin/Alpha) dari absensi yang sudah Anda kirim.</p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline btn-sm" data-jump-view="absen">
+                                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                                    <span>Lihat Semua</span>
+                                </button>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-ws-history" aria-label="Muat ulang riwayat absensi dashboard">
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                    <span>Muat Ulang</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="workspace-history-container" aria-live="polite">
+                            <div class="workspace-state">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                                <span>Memuat riwayat absensi...</span>
+                            </div>
+                        </div>
+                    </section>
                 </section>
+
+                <script>
+                    // Instant Hydration (0ms): isi tanggal WIB, jam WIB, sapaan, profil, dan metrik cache segera setelah view utama ter-parse
+                    (function () {
+                        try {
+                            var now = new Date();
+                            var dateEl = document.getElementById('current-date');
+                            if (dateEl) {
+                                dateEl.textContent = new Intl.DateTimeFormat('id-ID', {
+                                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+                                    timeZone: 'Asia/Jakarta'
+                                }).format(now);
+                            }
+                            var wibHour = Number(new Intl.DateTimeFormat('en-GB', {
+                                hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta'
+                            }).format(now));
+                            var greetPrefix = wibHour < 11 ? 'Selamat pagi' : wibHour < 15 ? 'Selamat siang' : wibHour < 18 ? 'Selamat sore' : 'Selamat malam';
+
+                            var clockEl = document.getElementById('workspace-clock-pill');
+                            if (clockEl) {
+                                clockEl.textContent = new Intl.DateTimeFormat('id-ID', {
+                                    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+                                    timeZone: 'Asia/Jakarta'
+                                }).format(now) + ' WIB';
+                            }
+
+                            var u = null;
+                            var rawUser = localStorage.getItem('userData');
+                            if (rawUser) u = JSON.parse(rawUser);
+
+                            var greetEl = document.getElementById('workspace-greeting');
+                            if (greetEl) {
+                                greetEl.textContent = (u && u.nama) ? (greetPrefix + ', ' + u.nama) : (greetPrefix + ', selamat bertugas');
+                            }
+
+                            if (u && u.nama) {
+                                var roleText = u.mapel || 'Pengajar';
+                                var un = document.getElementById('user-name');
+                                var ur = document.getElementById('user-role');
+                                var tm = document.getElementById('workspace-teacher-meta');
+                                var ui = document.getElementById('user-avatar-initial');
+                                var uimg = document.getElementById('user-avatar-img');
+                                if (un) un.textContent = u.nama;
+                                if (ur) ur.textContent = roleText;
+                                if (tm) tm.textContent = u.nama + ' \u00b7 ' + roleText;
+                                if (ui) ui.textContent = u.nama.trim().charAt(0).toUpperCase() || 'G';
+                                if (uimg && u.foto) {
+                                    uimg.src = /^(https?:|data:|blob:)/i.test(u.foto) ? u.foto : ('/' + String(u.foto).replace(/^\/+/, ''));
+                                    uimg.classList.remove('d-none');
+                                    if (ui) ui.classList.add('d-none');
+                                }
+                            }
+
+                            var cacheSuffix = (u && u.id) ? String(u.id) : 'anon';
+                            var rawWs = sessionStorage.getItem('adinda_ws_v1_' + cacheSuffix);
+                            if (rawWs) {
+                                var parsedWs = JSON.parse(rawWs);
+                                if (parsedWs && parsedWs.ts && (Date.now() - parsedWs.ts) <= 3 * 60 * 1000 && parsedWs.data && parsedWs.data.stats) {
+                                    var st = parsedWs.data.stats;
+                                    var elK = document.getElementById('ws-stat-kelas');
+                                    var elKN = document.getElementById('ws-stat-kelas-note');
+                                    var elS = document.getElementById('ws-stat-siswa');
+                                    var elSel = document.getElementById('ws-stat-selesai');
+                                    var elBN = document.getElementById('ws-stat-belum-note');
+                                    var elH = document.getElementById('ws-stat-hadir');
+                                    var elHN = document.getElementById('ws-stat-hadir-note');
+                                    if (elK) elK.textContent = st.total_kelas_diampu || 0;
+                                    if (elKN) elKN.textContent = 'Kelas yang diampu';
+                                    if (elS) elS.textContent = st.total_siswa_diampu || 0;
+                                    if (elSel) elSel.textContent = (st.absen_selesai_hari_ini || 0) + ' / ' + (st.total_kelas_diampu || 0);
+                                    if (elBN) elBN.textContent = (st.absen_belum_selesai || 0) + ' kelas belum diabsen';
+                                    if (elH) elH.textContent = (st.kehadiran_hari_ini && st.kehadiran_hari_ini.hadir) || 0;
+                                    if (elHN) elHN.textContent = 'Kehadiran tercatat hari ini';
+                                }
+                            }
+                        } catch (e) {}
+                    })();
+                </script>
 
                 <!-- VIEW 2: ABSENSI & JURNAL -->
                 <section id="view-absen" class="guru-view d-none" aria-label="Absensi dan Jurnal Mengajar">
@@ -538,7 +674,9 @@
                                 <h2 class="panel-title">Riwayat Nilai Terbaru</h2>
                                 <p class="panel-subtitle">Catatan nilai yang sudah Anda simpan di sistem.</p>
                             </div>
-                            <div class="d-flex align-items-center gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <label for="filter-riwayat-nilai-search" class="visually-hidden">Cari siswa atau mapel</label>
+                                <input type="search" id="filter-riwayat-nilai-search" class="form-control form-control-sm" style="min-width: 170px;" placeholder="Cari siswa / mapel...">
                                 <label for="filter-riwayat-nilai-kelas" class="visually-hidden">Filter kelas riwayat nilai</label>
                                 <select id="filter-riwayat-nilai-kelas" class="form-select form-select-sm" style="min-width: 150px;">
                                     <option value="">Semua Kelas</option>
@@ -626,6 +764,7 @@
                                     <option value="ALL">Semua siswa</option>
                                     <option value="TINGGI">Risiko tinggi</option>
                                     <option value="SEDANG">Risiko sedang</option>
+                                    <option value="RENDAH">Risiko rendah</option>
                                     <option value="AMAN">Kondisi aman</option>
                                 </select>
                             </div>
@@ -685,7 +824,7 @@
     <nav class="guru-mobile-nav" aria-label="Navigasi cepat panel guru">
         <button type="button" class="guru-mobile-nav-btn active" data-view="workspace" aria-current="page">
             <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-            <span>Ringkasan</span>
+            <span>Beranda</span>
         </button>
         <button type="button" class="guru-mobile-nav-btn" data-view="absen">
             <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
@@ -698,6 +837,14 @@
         <button type="button" class="guru-mobile-nav-btn" data-view="pola">
             <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
             <span>Berisiko</span>
+        </button>
+        <button type="button" class="guru-mobile-nav-btn guru-mobile-nav-btn--account" data-bs-toggle="modal" data-bs-target="#profileModal" aria-haspopup="dialog">
+            <i class="bi bi-person-gear" aria-hidden="true"></i>
+            <span>Profil</span>
+        </button>
+        <button type="button" class="guru-mobile-nav-btn guru-mobile-nav-btn--danger" id="mobile-logout-btn">
+            <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+            <span>Keluar</span>
         </button>
     </nav>
 
@@ -850,7 +997,7 @@
                             <textarea id="modal-guru-pola-draft-wa" class="form-control" rows="4" style="font-size: 0.9rem; line-height: 1.5;"></textarea>
                         </div>
                         <div class="risk-wa-foot">
-                            <small class="guru-muted-strong"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Pesan masuk antrean WhatsApp resmi sekolah.</small>
+                            <small class="guru-muted-strong" id="modal-guru-pola-wa-status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Pesan masuk antrean WhatsApp resmi sekolah.</small>
                             <button type="button" class="btn btn-success px-3 fw-semibold" id="btn-kirim-wa-guru-pola">
                                 <i class="bi bi-send-fill" aria-hidden="true"></i>
                                 <span>Kirim WhatsApp</span>
@@ -1035,98 +1182,204 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
-    <script src="js/auth-utils.js" defer></script>
-    <script src="js/guru-workspace.js?v=2.2" defer></script>
+    <script src="js/auth-utils.js?v=2.8" defer></script>
+    <script src="js/guru-workspace.js?v=2.9" defer></script>
     
     <script>
         // ========================================
-        // CHATBOT WIDGET
+        // CHATBOT WIDGET (Panel Guru)
         // ========================================
         let chatUnreadCount = 0;
-        
-        function toggleChat() {
+        let currentChatSiswaId = null;
+        let isSendingChat = false;
+
+        function isChatOpen() {
             const chatWindow = document.getElementById('chat-window');
-            const chatToggle = document.getElementById('chat-toggle');
-            const isOpen = chatWindow.classList.toggle('show');
-            chatToggle.setAttribute('aria-expanded', isOpen);
-            
-            if (isOpen) {
-                document.getElementById('chat-input').focus();
-                // Reset badge
-                chatUnreadCount = 0;
-                updateChatBadge();
-            }
+            return Boolean(chatWindow && chatWindow.classList.contains('show'));
         }
-        
+
         function updateChatBadge() {
             const badge = document.getElementById('chat-badge');
+            if (!badge) return;
             if (chatUnreadCount > 0) {
-                badge.textContent = chatUnreadCount > 9 ? '9+' : chatUnreadCount;
+                badge.textContent = chatUnreadCount > 9 ? '9+' : String(chatUnreadCount);
                 badge.style.display = 'flex';
             } else {
+                badge.textContent = '0';
                 badge.style.display = 'none';
             }
         }
-        
+
+        function incrementChatUnread(count = 1) {
+            if (!isChatOpen()) {
+                chatUnreadCount += count;
+                updateChatBadge();
+            }
+        }
+
+        function toggleChat() {
+            const chatWindow = document.getElementById('chat-window');
+            const chatToggle = document.getElementById('chat-toggle');
+            if (!chatWindow || !chatToggle) return;
+
+            const isOpen = chatWindow.classList.toggle('show');
+            chatToggle.setAttribute('aria-expanded', String(isOpen));
+
+            if (isOpen) {
+                chatUnreadCount = 0;
+                updateChatBadge();
+                const messagesDiv = document.getElementById('chat-messages');
+                if (messagesDiv) messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                const input = document.getElementById('chat-input');
+                if (input) input.focus();
+            }
+        }
+
+        function formatChatText(text) {
+            return String(text || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/^\s*\*\s+/gm, '• ')
+                .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                .replace(/(^|[^\w*])\*([^\s*][^*]*?)\*(?!\*)/g, '$1<i>$2</i>');
+        }
+
+        function appendChatMessage(text, type, options = null, meta = {}) {
+            const messagesDiv = document.getElementById('chat-messages');
+            if (!messagesDiv) return null;
+
+            const msgEl = document.createElement('div');
+            msgEl.className = 'chat-message ' + type;
+
+            if (type === 'ai') {
+                msgEl.innerHTML = formatChatText(text);
+
+                if (Array.isArray(options) && options.length > 0) {
+                    const optBox = document.createElement('div');
+                    optBox.style.cssText = 'margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.35rem;';
+                    options.forEach(function (opt) {
+                        const optBtn = document.createElement('button');
+                        optBtn.type = 'button';
+                        optBtn.textContent = '👉 ' + opt;
+                        optBtn.style.cssText = 'background: #f0f4ff; border: 1px solid #cce0ff; color: #0d6efd; padding: 0.4rem 0.65rem; border-radius: 6px; font-size: 0.8rem; text-align: left; cursor: pointer;';
+                        optBtn.addEventListener('click', function () {
+                            const input = document.getElementById('chat-input');
+                            if (input) input.value = opt;
+                            sendChatMessage();
+                        });
+                        optBox.appendChild(optBtn);
+                    });
+                    msgEl.appendChild(optBox);
+                }
+
+                if (!meta.skipUnread) {
+                    incrementChatUnread(1);
+                }
+            } else {
+                msgEl.textContent = text;
+            }
+
+            messagesDiv.appendChild(msgEl);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            return msgEl;
+        }
+
         async function sendChatMessage() {
+            if (isSendingChat) return;
             const input = document.getElementById('chat-input');
             const messagesDiv = document.getElementById('chat-messages');
-            const sendBtn = document.querySelector('.chat-send');
+            const sendBtn = document.getElementById('chat-send');
+            if (!input || !messagesDiv || !sendBtn) return;
+
             const text = input.value.trim();
-            
             if (!text) return;
-            
-            // Add user message
-            const userMsg = document.createElement('div');
-            userMsg.className = 'chat-message user';
-            userMsg.textContent = text;
-            messagesDiv.appendChild(userMsg);
-            
+
+            const activeToken = window.AuthUtils ? window.AuthUtils.getValidToken() : localStorage.getItem('token');
+            if (!activeToken) {
+                appendChatMessage('Sesi login Anda berakhir. Silakan login kembali.', 'ai');
+                return;
+            }
+
+            appendChatMessage(text, 'user');
             input.value = '';
+            isSendingChat = true;
             sendBtn.disabled = true;
+
+            const loadingEl = document.createElement('div');
+            loadingEl.className = 'chat-message ai';
+            loadingEl.id = 'chat-loading-indicator';
+            loadingEl.textContent = 'Sedang menganalisis data akademik...';
+            messagesDiv.appendChild(loadingEl);
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
-            
+
             try {
-                const body = { message: text };
+                const payload = { message: text };
+                if (currentChatSiswaId) {
+                    payload.siswa_id = currentChatSiswaId;
+                }
+
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                        'Authorization': 'Bearer ' + activeToken
                     },
-                    body: JSON.stringify(body)
+                    body: JSON.stringify(payload)
                 });
-                
-                if (!res.ok) throw new Error('API error');
-                
-                const data = await res.json();
-                const aiMsg = document.createElement('div');
-                aiMsg.className = 'chat-message ai';
-                aiMsg.innerHTML = data.answer || 'Maaf, saya tidak mengerti.';
-                messagesDiv.appendChild(aiMsg);
+
+                const loader = document.getElementById('chat-loading-indicator');
+                if (loader) loader.remove();
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (res.status === 401 && window.AuthUtils) {
+                        window.AuthUtils.clearAuthStorage();
+                    }
+                    throw new Error(data.error || ('HTTP ' + res.status));
+                }
+
+                if (data.siswa && data.siswa.id) {
+                    currentChatSiswaId = data.siswa.id;
+                } else if (data.isGreeting || (data.isAcademic && !data.siswa)) {
+                    currentChatSiswaId = null;
+                }
+
+                const replyText = data.reply || data.answer || 'Maaf, tidak ada respons dari asisten.';
+                appendChatMessage(replyText, 'ai', data.options || null);
             } catch (err) {
+                const loader = document.getElementById('chat-loading-indicator');
+                if (loader) loader.remove();
                 console.error('Chat error:', err);
-                const errMsg = document.createElement('div');
-                errMsg.className = 'chat-message ai';
-                errMsg.textContent = 'Maaf, terjadi kesalahan. Silakan coba lagi.';
-                messagesDiv.appendChild(errMsg);
+                appendChatMessage('Maaf, terjadi kesalahan: ' + (err.message || 'Silakan coba lagi.'), 'ai');
             } finally {
+                isSendingChat = false;
                 sendBtn.disabled = false;
-                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                if (isChatOpen()) input.focus();
             }
         }
-        
-        // Event listeners
+
+        // Expose helper agar workspace dapat mengirim pengingat/alert AI ke chat + unread badge
+        window.adindaChatWidget = {
+            pushSystemMessage: function (text, options) {
+                appendChatMessage(text, 'ai', options || null);
+            },
+            resetUnread: function () {
+                chatUnreadCount = 0;
+                updateChatBadge();
+            }
+        };
+
         document.addEventListener('DOMContentLoaded', function() {
             const chatToggle = document.getElementById('chat-toggle');
             const chatClose = document.getElementById('chat-close-btn');
-            const chatSend = document.querySelector('.chat-send');
+            const chatSend = document.getElementById('chat-send');
             const chatInput = document.getElementById('chat-input');
-            
+
             if (chatToggle) chatToggle.addEventListener('click', toggleChat);
             if (chatClose) chatClose.addEventListener('click', toggleChat);
             if (chatSend) chatSend.addEventListener('click', sendChatMessage);
-            
+
             if (chatInput) {
                 chatInput.addEventListener('keypress', function(e) {
                     if (e.key === 'Enter') {
@@ -1134,6 +1387,12 @@
                         sendChatMessage();
                     }
                 });
+            }
+
+            // Tampilkan unread badge awal jika ada pesan sambutan/panduan yang belum dibuka
+            if (!isChatOpen()) {
+                chatUnreadCount = 1;
+                updateChatBadge();
             }
         });
     </script>

@@ -12,6 +12,63 @@ const {
   Nilai,
 } = require("../models");
 const router = express.Router();
+const { TTLCache } = require("../utils/aiClient");
+
+const workspaceCache = new TTLCache(100);
+const guruKelasListCache = new TTLCache(100);
+
+function invalidateGuruCaches(guruId) {
+  if (guruId) {
+    workspaceCache.clearPrefix(`ws:${guruId}:`);
+    guruKelasListCache.delete(`kelas:${guruId}`);
+  }
+}
+
+function clearAllGuruCaches() {
+  workspaceCache.clearPrefix("");
+  guruKelasListCache.clearPrefix("");
+}
+const {
+  analyzeClassAttendancePatterns,
+  clearPatternAnalysisCache,
+} = require("../utils/attendancePatternAI");
+const {
+  sendWhatsAppMessage,
+  normalizePhoneNumber,
+  getWaStatus,
+} = require("../utils/whatsapp");
+
+/**
+ * Helper untuk memeriksa apakah guru memiliki akses ke kelas tertentu.
+ * Jika guru memiliki penugasan di GuruKelas, hanya kelas tersebut yang diizinkan.
+ * Jika guru belum memiliki penugasan sama sekali di GuruKelas, fallback ke semua kelas.
+ */
+async function canGuruAccessKelas(guruId, kelasId, userRole = "guru") {
+  if (userRole === "admin") return true;
+  const totalAssigned = await GuruKelas.count({ where: { guru_id: guruId } });
+  if (totalAssigned === 0) return true;
+  const match = await GuruKelas.findOne({
+    where: { guru_id: guruId, kelas_id: kelasId },
+    attributes: ["id"],
+  });
+  return Boolean(match);
+}
+
+function buildJurnalInfo(jurnal) {
+  if (!jurnal) return null;
+  return {
+    id: jurnal.id,
+    tanggal: jurnal.tanggal,
+    jam_mulai: jurnal.jam_mulai ? String(jurnal.jam_mulai).slice(0, 5) : "-",
+    jam_selesai: jurnal.jam_selesai ? String(jurnal.jam_selesai).slice(0, 5) : "-",
+    guru: jurnal.Guru ? jurnal.Guru.nama : "-",
+    mapel: jurnal.mata_pelajaran || "-",
+    kelas: jurnal.Kelas ? jurnal.Kelas.nama : "-",
+    materi: jurnal.materi || "-",
+    catatan: jurnal.catatan || "",
+    status_masuk: jurnal.status_masuk || "tepat_waktu",
+  };
+}
 
 const getJakartaDateString = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -42,27 +99,28 @@ const isValidTime = (time) =>
 router.get("/kelas", authMiddleware, async (req, res) => {
   try {
     const guruId = req.user.id;
-    console.log(`[GET /api/guru/kelas] Fetching classes for guruId: ${guruId}`);
+    const force = req.query.refresh === "true" || req.query.force === "true";
+    const cacheKey = `kelas:${guruId}`;
+    if (!force) {
+      const cached = guruKelasListCache.get(cacheKey);
+      if (cached) return res.json(cached);
+    }
 
-    // Get Guru info for default mata_pelajaran
-    const guru = await Guru.findByPk(guruId);
+    const [guru, guruKelas, allKelas] = await Promise.all([
+      Guru.findByPk(guruId, { attributes: ["id", "mapel", "jam_mulai"], raw: true }),
+      GuruKelas.findAll({
+        where: { guru_id: guruId },
+        attributes: ["kelas_id", "mata_pelajaran", "jam_mulai"],
+        raw: true,
+      }),
+      Kelas.findAll({
+        attributes: ["id", "nama", "tingkat", "tahun_ajaran"],
+        order: [["nama", "ASC"]],
+        raw: true,
+      }),
+    ]);
+
     const defaultMapel = guru ? guru.mapel : null;
-
-    // Get GuruKelas relations for this guru
-    const guruKelas = await GuruKelas.findAll({
-      where: { guru_id: guruId },
-      include: [
-        {
-          model: Kelas,
-          as: "Kelas",
-          attributes: ["id", "nama", "tingkat", "tahun_ajaran"],
-        },
-      ],
-    });
-
-    console.log(
-      `[GET /api/guru/kelas] Found ${guruKelas.length} specific class assignments`,
-    );
 
     // Create maps of kelas_id -> per-class settings
     const mapelMap = {};
@@ -78,15 +136,6 @@ router.get("/kelas", authMiddleware, async (req, res) => {
       }
     });
 
-    // Get ALL kelas
-    const allKelas = await Kelas.findAll({
-      order: [["nama", "ASC"]],
-    });
-
-    console.log(
-      `[GET /api/guru/kelas] Total classes in database: ${allKelas.length}`,
-    );
-
     // Format response - include mata_pelajaran from GuruKelas or default, prioritize assigned classes
     const kelasData = allKelas
       .map((kelas) => ({
@@ -100,6 +149,7 @@ router.get("/kelas", authMiddleware, async (req, res) => {
       }))
       .sort((a, b) => Number(b.is_assigned) - Number(a.is_assigned));
 
+    guruKelasListCache.set(cacheKey, kelasData, 60 * 1000);
     res.json(kelasData);
   } catch (error) {
     console.error("[GET /api/guru/kelas] Error:", error);
@@ -111,18 +161,35 @@ router.get("/kelas", authMiddleware, async (req, res) => {
 router.get("/workspace", authMiddleware, async (req, res) => {
   try {
     const guruId = req.user.id;
+    const force = req.query.refresh === "true" || req.query.force === "true";
     const jakartaDate = getJakartaDateString();
+    const nowTime = getJakartaTime();
+    const cacheKey = `ws:${guruId}:${jakartaDate}`;
+
+    if (!force) {
+      const cachedWs = workspaceCache.get(cacheKey);
+      if (cachedWs) {
+        return res.json({
+          ...cachedWs,
+          server_time_wib: nowTime,
+          server_date_wib: jakartaDate,
+          cached: true,
+        });
+      }
+    }
+
     const startOfToday = new Date(`${jakartaDate}T00:00:00+07:00`);
     const endOfToday = new Date(`${jakartaDate}T23:59:59.999+07:00`);
-    const nowTime = getJakartaTime();
     const nowMinutes = getMinutesSinceMidnight(nowTime);
 
     const [guru, guruKelasList, todayJurnals, recentJurnals, recentNilai] = await Promise.all([
       Guru.findByPk(guruId, {
         attributes: ["id", "nama", "nip", "mapel", "jam_mulai", "role", "foto"],
+        raw: true,
       }),
       GuruKelas.findAll({
         where: { guru_id: guruId },
+        attributes: ["id", "kelas_id", "mata_pelajaran", "jam_mulai"],
         include: [
           {
             model: Kelas,
@@ -131,23 +198,41 @@ router.get("/workspace", authMiddleware, async (req, res) => {
           },
         ],
         order: [["jam_mulai", "ASC"]],
+        raw: true,
+        nest: true,
       }),
+      // Penting: pilih attributes eksplisit agar tidak menarik kolom LONGTEXT foto_kegiatan & ai_analisis
       Jurnal.findAll({
         where: {
           guru_id: guruId,
           tanggal: { [Op.between]: [startOfToday, endOfToday] },
         },
+        attributes: ["id", "kelas_id", "jam_mulai", "jam_selesai", "mata_pelajaran", "materi", "status_masuk", "catatan", "tanggal", "createdAt"],
         include: [
           { model: Kelas, as: "Kelas", attributes: ["id", "nama"] },
-          { model: Absensi, attributes: ["id", "status"] },
         ],
         order: [["createdAt", "DESC"]],
+        raw: true,
+        nest: true,
       }),
       Jurnal.findAll({
         where: { guru_id: guruId },
+        attributes: [
+          "id",
+          "kelas_id",
+          "mata_pelajaran",
+          "materi",
+          "tanggal",
+          "jam_mulai",
+          "jam_selesai",
+          "status_masuk",
+          "createdAt",
+        ],
         include: [{ model: Kelas, as: "Kelas", attributes: ["id", "nama"] }],
         order: [["createdAt", "DESC"]],
         limit: 8,
+        raw: true,
+        nest: true,
       }),
       Nilai.findAll({
         where: { guru_id: guruId },
@@ -158,6 +243,8 @@ router.get("/workspace", authMiddleware, async (req, res) => {
         ],
         order: [["createdAt", "DESC"]],
         limit: 8,
+        raw: true,
+        nest: true,
       }),
     ]);
 
@@ -165,12 +252,36 @@ router.get("/workspace", authMiddleware, async (req, res) => {
       return res.status(404).json({ error: "Data guru tidak ditemukan." });
     }
 
+    // Guru tanpa penugasan GuruKelas tetap harus melihat data: fallback ke seluruh kelas
+    // (konsisten dengan endpoint /kelas) agar dashboard tidak tampil kosong.
+    let usingFallbackClasses = false;
+    if (guruKelasList.length === 0) {
+      usingFallbackClasses = true;
+      const allKelas = await Kelas.findAll({
+        attributes: ["id", "nama", "tingkat", "tahun_ajaran"],
+        order: [["nama", "ASC"]],
+        raw: true,
+      });
+      guruKelasList = allKelas.map((kelas) => ({
+        id: null,
+        kelas_id: kelas.id,
+        mata_pelajaran: guru.mapel || null,
+        jam_mulai: guru.jam_mulai || null,
+        Kelas: kelas,
+      }));
+    }
+
     const assignedKelasIds = [...new Set(guruKelasList.map((gk) => gk.kelas_id).filter(Boolean))];
+    const todayJurnalIds = todayJurnals.map((j) => j.id);
+    const recentJurnalIds = recentJurnals.map((j) => j.id);
+    const recentSummaryMap = {};
     const studentCountByKelas = {};
     let gradeProgressRows = [];
+    let todayStatusCounts = [];
 
+    const secondaryQueries = [];
     if (assignedKelasIds.length > 0) {
-      const [activeStudents, gradeRows] = await Promise.all([
+      secondaryQueries.push(
         Siswa.findAll({
           where: {
             kelas_id: { [Op.in]: assignedKelasIds },
@@ -179,6 +290,10 @@ router.get("/workspace", authMiddleware, async (req, res) => {
           attributes: ["kelas_id", [fn("COUNT", col("id")), "student_count"]],
           group: ["kelas_id"],
           raw: true,
+        }).then((rows) => {
+          rows.forEach((row) => {
+            studentCountByKelas[row.kelas_id] = Number(row.student_count) || 0;
+          });
         }),
         Nilai.findAll({
           where: {
@@ -193,13 +308,45 @@ router.get("/workspace", authMiddleware, async (req, res) => {
           ],
           group: ["kelas_id", "mata_pelajaran"],
           raw: true,
+        }).then((rows) => {
+          gradeProgressRows = rows;
         }),
-      ]);
-
-      activeStudents.forEach((row) => {
-        studentCountByKelas[row.kelas_id] = Number(row.student_count) || 0;
-      });
-      gradeProgressRows = gradeRows;
+      );
+    }
+    if (todayJurnalIds.length > 0) {
+      secondaryQueries.push(
+        Absensi.findAll({
+          where: { jurnal_id: { [Op.in]: todayJurnalIds } },
+          attributes: ["status", [fn("COUNT", col("id")), "cnt"]],
+          group: ["status"],
+          raw: true,
+        }).then((rows) => {
+          todayStatusCounts = rows;
+        }),
+      );
+    }
+    if (recentJurnalIds.length > 0) {
+      secondaryQueries.push(
+        Absensi.findAll({
+          where: { jurnal_id: { [Op.in]: recentJurnalIds } },
+          attributes: ["jurnal_id", "status", [fn("COUNT", col("id")), "cnt"]],
+          group: ["jurnal_id", "status"],
+          raw: true,
+        }).then((rows) => {
+          rows.forEach((row) => {
+            if (!recentSummaryMap[row.jurnal_id]) {
+              recentSummaryMap[row.jurnal_id] = { hadir: 0, izin: 0, tanpa_ket: 0 };
+            }
+            const cnt = Number(row.cnt) || 0;
+            if (row.status === "hadir") recentSummaryMap[row.jurnal_id].hadir = cnt;
+            else if (row.status === "izin") recentSummaryMap[row.jurnal_id].izin = cnt;
+            else if (row.status === "tanpa_ket") recentSummaryMap[row.jurnal_id].tanpa_ket = cnt;
+          });
+        }),
+      );
+    }
+    if (secondaryQueries.length > 0) {
+      await Promise.all(secondaryQueries);
     }
 
     const todayJurnalByKelas = {};
@@ -282,13 +429,12 @@ router.get("/workspace", authMiddleware, async (req, res) => {
     );
 
     const attendanceToday = { hadir: 0, izin: 0, tanpa_ket: 0, total: 0 };
-    todayJurnals.forEach((j) => {
-      (j.Absensis || []).forEach((a) => {
-        if (a.status === "hadir") attendanceToday.hadir++;
-        else if (a.status === "izin") attendanceToday.izin++;
-        else if (a.status === "tanpa_ket") attendanceToday.tanpa_ket++;
-        attendanceToday.total++;
-      });
+    todayStatusCounts.forEach((row) => {
+      const cnt = Number(row.cnt) || 0;
+      if (row.status === "hadir") attendanceToday.hadir += cnt;
+      else if (row.status === "izin") attendanceToday.izin += cnt;
+      else if (row.status === "tanpa_ket") attendanceToday.tanpa_ket += cnt;
+      attendanceToday.total += cnt;
     });
 
     const absenSelesai = assignedClasses.filter((c) => c.status === "selesai").length;
@@ -323,7 +469,7 @@ router.get("/workspace", authMiddleware, async (req, res) => {
       .forEach((j) => {
         reminders.push({
           type: "info",
-          title: `Refleksi jurnal ${j.Kelas ? j.Kelas.nama : ""} masih singkat`,
+          title: `Refleksi jurnal ${(j.Kelas && j.Kelas.nama) || ""} masih singkat`,
           detail: `Materi "${j.materi}". Buka analisis AI untuk melihat panduan refleksi dan ide aktivitas kelas.`,
           action: { type: "open_jim", jurnal_id: j.id },
         });
@@ -332,7 +478,7 @@ router.get("/workspace", authMiddleware, async (req, res) => {
     const activityFromJurnal = recentJurnals.map((j) => ({
       id: `jurnal-${j.id}`,
       type: "absen_jurnal",
-      title: `Absensi & jurnal ${j.Kelas ? j.Kelas.nama : "-"}`,
+      title: `Absensi & jurnal ${(j.Kelas && j.Kelas.nama) || "-"}`,
       detail: `${j.mata_pelajaran} · ${j.materi}`,
       timestamp: j.createdAt || j.tanggal,
       jurnal_id: j.id,
@@ -341,8 +487,8 @@ router.get("/workspace", authMiddleware, async (req, res) => {
     const activityFromNilai = recentNilai.map((n) => ({
       id: `nilai-${n.id}`,
       type: "nilai",
-      title: `Input nilai ${n.Kelas ? n.Kelas.nama : "-"}`,
-      detail: `${n.Siswa ? n.Siswa.nama : "Siswa"} · ${n.mata_pelajaran} (${n.nilai})`,
+      title: `Input nilai ${(n.Kelas && n.Kelas.nama) || "-"}`,
+      detail: `${(n.Siswa && n.Siswa.nama) || "Siswa"} · ${n.mata_pelajaran} (${n.nilai})`,
       timestamp: n.createdAt || n.tanggal,
     }));
 
@@ -350,7 +496,21 @@ router.get("/workspace", authMiddleware, async (req, res) => {
       .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
       .slice(0, 8);
 
-    res.json({
+    // Riwayat absensi terakhir (untuk panel "Riwayat Absensi" di dashboard guru)
+    const recentAttendance = recentJurnals.map((j) => ({
+      id: j.id,
+      tanggal: j.tanggal || j.createdAt,
+      kelas_id: j.kelas_id,
+      kelas_nama: (j.Kelas && j.Kelas.nama) || "-",
+      mata_pelajaran: j.mata_pelajaran || "-",
+      materi: j.materi || "-",
+      jam_mulai: j.jam_mulai ? String(j.jam_mulai).slice(0, 5) : null,
+      jam_selesai: j.jam_selesai ? String(j.jam_selesai).slice(0, 5) : null,
+      status_masuk: j.status_masuk || "tepat_waktu",
+      absensi_summary: recentSummaryMap[j.id] || { hadir: 0, izin: 0, tanpa_ket: 0 },
+    }));
+
+    const wsPayload = {
       success: true,
       server_time_wib: nowTime,
       server_date_wib: jakartaDate,
@@ -367,12 +527,17 @@ router.get("/workspace", authMiddleware, async (req, res) => {
       assigned_classes: assignedClasses,
       reminders,
       recent_activity: recentActivity,
+      recent_attendance: recentAttendance,
+      using_fallback_classes: usingFallbackClasses,
       schema_capabilities: {
         has_hari_jadwal: false,
         has_ruang_kelas: false,
         has_pengumuman: false,
       },
-    });
+    };
+
+    workspaceCache.set(cacheKey, wsPayload, 15 * 1000);
+    res.json({ ...wsPayload, cached: false });
   } catch (error) {
     console.error("[GET /api/guru/workspace] Error:", error);
     res.status(500).json({ error: error.message });
@@ -396,9 +561,18 @@ router.get("/settings", authMiddleware, async (req, res) => {
 router.get("/kelas/:kelasId/siswa", authMiddleware, async (req, res) => {
   try {
     const { kelasId } = req.params;
+    const allowed = await canGuruAccessKelas(req.user.id, kelasId, req.user.role);
+    if (!allowed) {
+      return res.status(403).json({ error: "Anda tidak memiliki akses ke kelas ini." });
+    }
     const siswa = await Siswa.findAll({
-      where: { kelas_id: kelasId },
+      where: {
+        kelas_id: kelasId,
+        status: { [Op.ne]: "nonaktif" },
+      },
+      attributes: ["id", "nis", "nama", "kelamin", "status", "kelas_id"],
       order: [["nama", "ASC"]],
+      raw: true,
     });
     res.json(siswa);
   } catch (error) {
@@ -437,6 +611,14 @@ router.post("/absen", authMiddleware, async (req, res) => {
 
     // Create jurnal
     console.log("Creating jurnal...");
+
+    const allowedKelas = await canGuruAccessKelas(req.user.id, kelas_id, req.user.role);
+    if (!allowedKelas) {
+      await t.rollback();
+      return res.status(403).json({
+        error: "Anda tidak memiliki akses untuk mengabsen kelas ini. Hubungi admin untuk penugasan kelas.",
+      });
+    }
 
     const guru = await Guru.findByPk(req.user.id);
     const guruKelas = await GuruKelas.findOne({
@@ -495,6 +677,8 @@ router.post("/absen", authMiddleware, async (req, res) => {
 
     await t.commit();
     console.log("Transaction committed");
+    clearPatternAnalysisCache(kelas_id);
+    workspaceCache.clearPrefix(`ws:${req.user.id}:`);
 
     // Emit socket event untuk realtime notification
     if (req.io) {
@@ -552,32 +736,63 @@ router.post("/absen", authMiddleware, async (req, res) => {
   }
 });
 
-// Get riwayat absen guru
+// Get riwayat absen guru (ringan: agregasi status absensi & exclude LONGTEXT blobs)
 router.get("/riwayat", authMiddleware, async (req, res) => {
   try {
-    const jurnal = await Jurnal.findAll({
+    const jurnals = await Jurnal.findAll({
       where: { guru_id: req.user.id },
+      attributes: [
+        "id",
+        "kelas_id",
+        "tanggal",
+        "jam_mulai",
+        "jam_selesai",
+        "mata_pelajaran",
+        "materi",
+        "status_masuk",
+        "menit_keterlambatan",
+        "catatan",
+        "createdAt",
+      ],
       include: [
         {
           model: Kelas,
           as: "Kelas",
           attributes: ["nama"],
         },
-        {
-          model: Absensi,
-          include: [
-            {
-              model: Siswa,
-              attributes: ["nama", "nis"],
-            },
-          ],
-        },
       ],
       order: [["createdAt", "DESC"]],
       limit: 50,
+      raw: true,
+      nest: true,
     });
 
-    res.json(jurnal);
+    const jurnalIds = jurnals.map((j) => j.id);
+    const summaryMap = {};
+    if (jurnalIds.length > 0) {
+      const counts = await Absensi.findAll({
+        where: { jurnal_id: { [Op.in]: jurnalIds } },
+        attributes: ["jurnal_id", "status", [fn("COUNT", col("id")), "cnt"]],
+        group: ["jurnal_id", "status"],
+        raw: true,
+      });
+      counts.forEach((row) => {
+        if (!summaryMap[row.jurnal_id]) {
+          summaryMap[row.jurnal_id] = { hadir: 0, izin: 0, tanpa_ket: 0 };
+        }
+        const cnt = Number(row.cnt) || 0;
+        if (row.status === "hadir") summaryMap[row.jurnal_id].hadir = cnt;
+        else if (row.status === "izin") summaryMap[row.jurnal_id].izin = cnt;
+        else if (row.status === "tanpa_ket") summaryMap[row.jurnal_id].tanpa_ket = cnt;
+      });
+    }
+
+    const result = jurnals.map((j) => ({
+      ...j,
+      absensi_summary: summaryMap[j.id] || { hadir: 0, izin: 0, tanpa_ket: 0 },
+    }));
+
+    res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -629,6 +844,7 @@ router.post("/nilai", authMiddleware, async (req, res) => {
     await Promise.all(nilaiPromises.filter((p) => p !== null));
 
     await t.commit();
+    workspaceCache.clearPrefix(`ws:${guru_id}:`);
 
     res
       .status(201)
@@ -652,16 +868,16 @@ router.get("/riwayat-nilai", authMiddleware, async (req, res) => {
     const guruId = req.user.id;
     const riwayatNilai = await Nilai.findAll({
       where: { guru_id: guruId },
+      attributes: ["id", "kelas_id", "siswa_id", "mata_pelajaran", "nilai", "keterangan", "tanggal", "createdAt"],
       include: [
         { model: Siswa, as: "Siswa", attributes: ["nama"] },
         { model: Kelas, as: "Kelas", attributes: ["nama"] },
       ],
       order: [["createdAt", "DESC"]],
+      limit: 250,
+      raw: true,
+      nest: true,
     });
-    console.log(
-      "Data riwayat nilai yang diambil:",
-      JSON.stringify(riwayatNilai, null, 2),
-    );
     res.json(riwayatNilai);
   } catch (error) {
     console.error("Error fetching riwayat nilai:", error);
@@ -670,7 +886,6 @@ router.get("/riwayat-nilai", authMiddleware, async (req, res) => {
       .json({
         message: "Gagal memuat riwayat nilai",
         error: error.message,
-        details: error,
       });
   }
 });
@@ -678,7 +893,7 @@ router.get("/riwayat-nilai", authMiddleware, async (req, res) => {
 // Export Nilai to Excel
 router.get("/export-nilai", authMiddleware, async (req, res) => {
   try {
-    const { jenis, tanggal, bulan, kelas_id } = req.query;
+    const { jenis, tanggal, bulan, kelas_id, mata_pelajaran } = req.query;
     const whereClause = { guru_id: req.user.id };
 
     if (!jenis || !kelas_id) {
@@ -686,6 +901,9 @@ router.get("/export-nilai", authMiddleware, async (req, res) => {
     }
 
     whereClause.kelas_id = kelas_id;
+    if (mata_pelajaran && mata_pelajaran.trim()) {
+      whereClause.mata_pelajaran = mata_pelajaran.trim();
+    }
 
     if (jenis === "harian" && tanggal) {
       const startDate = new Date(tanggal);
@@ -859,12 +1077,13 @@ router.get("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
       return res.json({
         success: true,
         cached: true,
-        data: ensureModeASuggestions(jurnal.ai_analisis, jurnal)
+        data: ensureModeASuggestions(jurnal.ai_analisis, jurnal),
+        jurnal_info: buildJurnalInfo(jurnal),
       });
     }
 
     const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
-    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames, force });
 
     try {
       jurnal.ai_analisis = analysisResult;
@@ -876,7 +1095,8 @@ router.get("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
     res.json({
       success: true,
       cached: false,
-      data: analysisResult
+      data: analysisResult,
+      jurnal_info: buildJurnalInfo(jurnal),
     });
   } catch (error) {
     console.error("[JIM Guru Analisis Error]:", error);
@@ -905,7 +1125,7 @@ router.post("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
     }
 
     const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
-    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames, force: true });
 
     try {
       jurnal.ai_analisis = analysisResult;
@@ -916,12 +1136,182 @@ router.post("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
 
     res.json({
       success: true,
-      data: analysisResult
+      data: analysisResult,
+      jurnal_info: buildJurnalInfo(jurnal),
     });
   } catch (error) {
     console.error("[JIM Guru Re-Analisis Error]:", error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
+// ============================================================
+// DETEKSI POLA KETIDAKHADIRAN SISWA BERISIKO (AI BK & Wali Kelas)
+// ============================================================
+
+// GET: Analisis Pola Ketidakhadiran Kelas
+router.get("/kelas/:kelasId/analisis", authMiddleware, async (req, res) => {
+  try {
+    const { kelasId } = req.params;
+    const weeks = parseInt(req.query.weeks, 10) || 4;
+    const force = req.query.force === "true" || req.query.refresh === "true";
+    const fullAi = req.query.ai === "full";
+
+    console.log(`[GET /api/guru/kelas/${kelasId}/analisis] weeks=${weeks}, guruId=${req.user.id}, force=${force}`);
+
+    const allowed = await canGuruAccessKelas(req.user.id, kelasId, req.user.role);
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        error: "Anda tidak memiliki akses untuk menganalisis kelas ini. Hubungi admin untuk penugasan kelas.",
+      });
+    }
+
+    const result = await analyzeClassAttendancePatterns(kelasId, weeks, { force, fullAi });
+
+    res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error("[GET /api/guru/kelas/:kelasId/analisis] Error:", error);
+    res.status(500).json({
+      success: false,
+      error: error.message || "Gagal menganalisis pola ketidakhadiran kelas",
+    });
+  }
+});
+
+// ============================================================
+// WHATSAPP NOTIFICATION GATEWAY UNTUK SISWA BERISIKO (Panel Guru)
+// ============================================================
+
+// GET: Status WhatsApp Gateway (untuk indikator di panel guru)
+router.get("/whatsapp/status", authMiddleware, async (req, res) => {
+  try {
+    const wa = getWaStatus();
+    res.json({
+      success: true,
+      status: wa.status,
+      ready: Boolean(wa.ready),
+      error: wa.error || null,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST: Kirim Notifikasi WhatsApp ke Orang Tua Siswa Berisiko (Single)
+router.post("/pola-absen/kirim-wa", authMiddleware, async (req, res) => {
+  try {
+    const { siswa_id, pesan, no_hp_ortu } = req.body;
+    if (!siswa_id) {
+      return res.status(400).json({ success: false, error: "ID siswa wajib disertakan." });
+    }
+    if (!pesan || !String(pesan).trim()) {
+      return res.status(400).json({ success: false, error: "Pesan WhatsApp tidak boleh kosong." });
+    }
+
+    const dataSiswa = await Siswa.findByPk(siswa_id);
+    if (!dataSiswa) {
+      return res.status(404).json({ success: false, error: "Data siswa tidak ditemukan." });
+    }
+
+    const allowed = await canGuruAccessKelas(req.user.id, dataSiswa.kelas_id, req.user.role);
+    if (!allowed) {
+      return res.status(403).json({ success: false, error: "Anda tidak memiliki akses ke kelas siswa ini." });
+    }
+
+    const rawPhone = no_hp_ortu || dataSiswa.no_hp_ortu;
+    const normalizedPhone = normalizePhoneNumber(rawPhone);
+    if (!normalizedPhone) {
+      return res.status(400).json({
+        success: false,
+        error: "Nomor WhatsApp orang tua belum terdaftar atau formatnya tidak valid (contoh: 081234567890).",
+      });
+    }
+
+    const queueResult = sendWhatsAppMessage(normalizedPhone, String(pesan).trim(), dataSiswa.id);
+    if (!queueResult.queued) {
+      return res.status(400).json({ success: false, error: queueResult.error || "Gagal memasukkan pesan ke antrean." });
+    }
+
+    const waNote = queueResult.ready
+      ? `Pesan peringatan untuk orang tua ${dataSiswa.nama} (${normalizedPhone}) berhasil masuk antrean pengiriman WhatsApp.`
+      : `Pesan untuk orang tua ${dataSiswa.nama} (${normalizedPhone}) telah dijadwalkan di antrean (status WA Gateway: ${queueResult.wa_status}).`;
+
+    res.json({
+      success: true,
+      message: waNote,
+      phone: normalizedPhone,
+      wa_status: queueResult.wa_status,
+      wa_ready: queueResult.ready,
+    });
+  } catch (error) {
+    console.error("[POST /api/guru/pola-absen/kirim-wa] Error:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// POST: Kirim Notifikasi WhatsApp Massal untuk Siswa Berisiko dalam 1 Kelas
+router.post("/kelas/:kelasId/kirim-wa-massal", authMiddleware, async (req, res) => {
+  try {
+    const { kelasId } = req.params;
+    const { items } = req.body;
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, error: "Daftar siswa penerima tidak boleh kosong." });
+    }
+
+    const allowed = await canGuruAccessKelas(req.user.id, kelasId, req.user.role);
+    if (!allowed) {
+      return res.status(403).json({ success: false, error: "Anda tidak memiliki akses untuk kelas ini." });
+    }
+
+    const siswaIds = items.map((i) => i.siswa_id).filter(Boolean);
+    const siswaRecords = await Siswa.findAll({
+      where: { id: { [Op.in]: siswaIds }, kelas_id: kelasId },
+      attributes: ["id", "nama", "no_hp_ortu"],
+    });
+    const siswaMap = new Map(siswaRecords.map((s) => [s.id, s]));
+
+    let queuedCount = 0;
+    const skipped = [];
+
+    for (const item of items) {
+      const s = siswaMap.get(Number(item.siswa_id));
+      if (!s) {
+        skipped.push({ siswa_id: item.siswa_id, reason: "Siswa tidak ditemukan di kelas ini" });
+        continue;
+      }
+      const phone = normalizePhoneNumber(item.no_hp_ortu || s.no_hp_ortu);
+      const msg = String(item.pesan || "").trim();
+      if (!phone || !msg) {
+        skipped.push({ siswa_id: s.id, nama: s.nama, reason: !phone ? "Nomor WA tidak valid/kosong" : "Pesan kosong" });
+        continue;
+      }
+      const qr = sendWhatsAppMessage(phone, msg, s.id);
+      if (qr.queued) queuedCount++;
+      else skipped.push({ siswa_id: s.id, nama: s.nama, reason: qr.error || "Gagal antre" });
+    }
+
+    const wa = getWaStatus();
+    res.json({
+      success: true,
+      queued_count: queuedCount,
+      skipped_count: skipped.length,
+      skipped,
+      wa_status: wa.status,
+      wa_ready: Boolean(wa.ready),
+      message: `${queuedCount} pesan berhasil masuk antrean WhatsApp${skipped.length ? ` (${skipped.length} dilewati karena nomor/pesan belum lengkap)` : ""}.`,
+    });
+  } catch (error) {
+    console.error("[POST /api/guru/kelas/:kelasId/kirim-wa-massal] Error:", error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+router.invalidateGuruCaches = invalidateGuruCaches;
+router.clearAllGuruCaches = clearAllGuruCaches;
 
 module.exports = router;

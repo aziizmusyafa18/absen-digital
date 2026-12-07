@@ -1,9 +1,41 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const zlib = require('zlib');
 require('dotenv').config();
 
 const app = express();
+
+// Gzip compression untuk respons JSON berukuran >= 1KB
+app.use((req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/i.test(acceptEncoding)) return next();
+
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    try {
+      const jsonStr = JSON.stringify(body);
+      if (!jsonStr || jsonStr.length < 1024) {
+        return origJson(body);
+      }
+      zlib.gzip(Buffer.from(jsonStr), (err, compressed) => {
+        if (err || res.headersSent) {
+          if (!res.headersSent) return origJson(body);
+          return;
+        }
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Length', compressed.length);
+        res.end(compressed);
+      });
+      return res;
+    } catch (e) {
+      return origJson(body);
+    }
+  };
+  next();
+});
 
 // Disable cache for HTML files to prevent login stuck issues
 app.use((req, res, next) => {
@@ -27,10 +59,18 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve static files from frontend
-app.use(express.static(path.join(__dirname, '../frontend/public')));
+// Serve static files from frontend (cache aset CSS/JS/img agar navigasi ulang lebih cepat)
+app.use(express.static(path.join(__dirname, '../frontend/public'), {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    } else if (/\.(css|js|png|jpg|jpeg|webp|svg|woff2?)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    }
+  }
+}));
 // Serve uploaded files
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '1h' }));
 
 // Routes
 const authRoutes = require('./routes/auth');

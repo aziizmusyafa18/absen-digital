@@ -1,4 +1,4 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { generateGeminiText } = require('./aiClient');
 const {
     getStudentAttendanceData,
     detectHeuristicPatterns,
@@ -7,26 +7,11 @@ const {
 } = require('./attendancePatternAI');
 
 async function generateGeminiContent(prompt) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === 'dummy_key') {
-        throw new Error("GEMINI_API_KEY belum diset di file .env");
-    }
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const preferredModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const modelsToTry = [preferredModel, 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-1.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
-
-    let lastError;
-    for (const modelName of modelsToTry) {
-        try {
-            const model = genAI.getGenerativeModel({ model: modelName });
-            const result = await model.generateContent(prompt);
-            return result.response.text().trim();
-        } catch (err) {
-            console.warn(`[Gemini WA] Model ${modelName} gagal: ${err.message}. Mencoba model alternatif...`);
-            lastError = err;
-        }
-    }
-    throw lastError;
+    const { text } = await generateGeminiText(prompt, {
+        timeoutMs: 10000,
+        tag: 'Gemini WA'
+    });
+    return text;
 }
 
 /**

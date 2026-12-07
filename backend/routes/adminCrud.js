@@ -6,6 +6,7 @@ const fs = require('fs');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const { Guru, Kelas, Siswa, Jurnal, Absensi, GuruKelas, Jurusan, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const guruRoutes = require('./guru');
 const router = express.Router();
 
 const isValidTime = (time) =>
@@ -323,6 +324,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
 
     // Update guru
     await guru.update(updateData);
+    guruRoutes.invalidateGuruCaches(guru.id);
 
     // Return without password
     const { password: _, ...guruWithoutPassword } = guru.toJSON();
@@ -373,6 +375,7 @@ router.delete('/guru/:id', authMiddleware, adminOnly, async (req, res) => {
     // Delete guru
     await guru.destroy({ transaction: t });
     await t.commit();
+    guruRoutes.invalidateGuruCaches(id);
 
     res.json({
       success: true,
@@ -425,6 +428,7 @@ router.post('/guru/sync-kelas/:id', authMiddleware, adminOnly, async (req, res) 
     }
 
     await t.commit();
+    guruRoutes.invalidateGuruCaches(guruId);
     res.json({ success: true, message: 'Relasi kelas berhasil disinkronisasi' });
   } catch (error) {
     await t.rollback();
@@ -523,6 +527,7 @@ router.post('/siswa', authMiddleware, adminOnly, upload.single('foto'), async (r
         attributes: ['nama']
       }]
     });
+    guruRoutes.clearAllGuruCaches();
 
     res.status(201).json({
       success: true,
@@ -604,6 +609,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
         attributes: ['nama']
       }]
     });
+    guruRoutes.clearAllGuruCaches();
 
     res.json({
       success: true,
@@ -645,6 +651,7 @@ router.delete('/siswa/:id', authMiddleware, adminOnly, async (req, res) => {
     // Delete siswa (orphan records in siswa_orang_tua will be cascade deleted)
     await siswa.destroy({ transaction: t });
     await t.commit();
+    guruRoutes.clearAllGuruCaches();
 
     res.json({
       success: true,
@@ -714,6 +721,7 @@ router.post('/kelas', authMiddleware, adminOnly, async (req, res) => {
         attributes: ['id', 'nama', 'singkatan']
       }]
     });
+    guruRoutes.clearAllGuruCaches();
 
     res.status(201).json({
       success: true,
@@ -783,6 +791,7 @@ router.put('/kelas/:id', authMiddleware, adminOnly, async (req, res) => {
         attributes: ['id', 'nama', 'singkatan']
       }]
     });
+    guruRoutes.clearAllGuruCaches();
 
     res.json({
       success: true,
@@ -822,6 +831,7 @@ router.delete('/kelas/:id', authMiddleware, adminOnly, async (req, res) => {
     // Delete kelas
     await kelas.destroy({ transaction: t });
     await t.commit();
+    guruRoutes.clearAllGuruCaches();
 
     res.json({
       success: true,
@@ -898,6 +908,7 @@ router.post('/guru-kelas', authMiddleware, adminOnly, async (req, res) => {
       mata_pelajaran: mata_pelajaran,
       jam_mulai
     });
+    guruRoutes.invalidateGuruCaches(guru_id);
 
     res.status(201).json({
       success: true,
@@ -926,6 +937,7 @@ router.put('/guru-kelas/:id', authMiddleware, adminOnly, async (req, res) => {
     if (jam_mulai) updateData.jam_mulai = jam_mulai;
 
     await guruKelas.update(updateData);
+    guruRoutes.invalidateGuruCaches(guruKelas.guru_id);
 
     res.json({
       success: true,
@@ -948,7 +960,9 @@ router.delete('/guru-kelas/:id', authMiddleware, adminOnly, async (req, res) => 
       return res.status(404).json({ error: 'Relasi tidak ditemukan' });
     }
 
+    const affectedGuruId = guruKelas.guru_id;
     await guruKelas.destroy();
+    guruRoutes.invalidateGuruCaches(affectedGuruId);
 
     res.json({
       success: true,

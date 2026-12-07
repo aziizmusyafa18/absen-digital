@@ -10,7 +10,7 @@ const {
   Nilai
 } = require('../models');
 const { Op } = require('sequelize');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { generateGeminiText, TTLCache } = require('../utils/aiClient');
 const {
   getKelasNama,
   getAccessibleSiswaList,
@@ -21,28 +21,159 @@ const {
 } = require('../utils/academicContext');
 
 const router = express.Router();
+const chatbotResponseCache = new TTLCache(300);
+const siswaActivityCache = new TTLCache(200);
 
 async function generateGeminiContent(prompt) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'dummy_key') {
-    throw new Error('GEMINI_API_KEY belum dikonfigurasi di file .env');
-  }
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const preferredModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const modelsToTry = [preferredModel, 'gemini-flash-lite-latest', 'gemini-3.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
+  const { text } = await generateGeminiText(prompt, {
+    timeoutMs: 6000,
+    temperature: 0.3,
+    maxOutputTokens: 700,
+    tag: 'Chatbot'
+  });
+  return text;
+}
 
-  let lastError;
-  for (const modelName of modelsToTry) {
-    try {
-      const model = genAI.getGenerativeModel({ model: modelName });
-      const result = await model.generateContent(prompt);
-      return result.response.text().trim();
-    } catch (err) {
-      console.warn(`[Chatbot] Model ${modelName} gagal: ${err.message}. Mencoba model alternatif...`);
-      lastError = err;
+/**
+ * Bangun jawaban deterministik terstruktur dari data DB jika Gemini lambat/offline/gagal
+ */
+function buildDeterministicAcademicReply(siswaData, weeklyAbsensi, studentNilai, message) {
+  const nama = siswaData.nama;
+  const kelasNama = getKelasNama(siswaData);
+  const lower = message.toLowerCase();
+
+  let hadir = 0, izin = 0, sakit = 0, alpa = 0;
+  const mapelSet = new Set();
+  const materiList = [];
+  const catatanList = [];
+
+  (weeklyAbsensi || []).forEach((a) => {
+    const j = a.Jurnal || {};
+    if (a.status === 'hadir') hadir++;
+    else if (a.status === 'izin') izin++;
+    else if (a.status === 'sakit') sakit++;
+    else if (a.status === 'tanpa_ket' || a.status === 'alpa') alpa++;
+
+    if (j.mata_pelajaran) mapelSet.add(j.mata_pelajaran);
+    if (j.materi) {
+      materiList.push(`• **${j.mata_pelajaran || '-'}**: ${j.materi}`);
     }
+    if (j.catatan && j.catatan.trim()) {
+      catatanList.push(`• ${j.mata_pelajaran || '-'}: "${j.catatan.trim()}"`);
+    }
+  });
+
+  const total = (weeklyAbsensi || []).length;
+  const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
+
+  if (/nilai|rapor|raport|ulangan|ujian|tugas/i.test(lower)) {
+    if (!studentNilai || studentNilai.length === 0) {
+      return `Belum ada data nilai yang tercatat di sistem untuk ananda **${nama}** (${kelasNama}).`;
+    }
+    const rows = studentNilai.slice(0, 8).map((n, i) =>
+      `${i + 1}. **${n.mata_pelajaran}**: **${n.nilai}** (${n.keterangan || 'Evaluasi'})`
+    ).join('\n');
+    const avg = (studentNilai.reduce((s, n) => s + Number(n.nilai || 0), 0) / studentNilai.length).toFixed(1);
+    return `Berikut ringkasan nilai terbaru ananda **${nama}** (${kelasNama}):\n\n${rows}\n\n📊 **Rata-rata**: ${avg} dari ${studentNilai.length} catatan nilai terakhir.`;
   }
-  throw lastError;
+
+  if (/pembelajaran|materi|jurnal|pelajaran/i.test(lower)) {
+    if (materiList.length === 0) {
+      return `Belum ada catatan jurnal pembelajaran terbaru untuk ananda **${nama}** (${kelasNama}).`;
+    }
+    return `Berikut ringkasan pembelajaran terbaru ananda **${nama}** (${kelasNama}):\n\n${materiList.slice(0, 6).join('\n')}${catatanList.length ? `\n\n📝 **Catatan Guru:**\n${catatanList.slice(0, 4).join('\n')}` : ''}`;
+  }
+
+  // Default ringkasan kehadiran & keaktifan
+  if (total === 0) {
+    return `Belum ada riwayat absensi terbaru yang tercatat untuk ananda **${nama}** (${kelasNama}).`;
+  }
+
+  return `Berikut ringkasan presensi & keaktifan ananda **${nama}** (${kelasNama}) berdasarkan ${total} sesi terakhir:\n\n` +
+    `• **Hadir**: ${hadir} sesi (**${pct}%**)\n` +
+    `• **Izin**: ${izin} sesi | **Sakit**: ${sakit} sesi | **Alpa**: ${alpa} sesi\n` +
+    `• **Mapel tercatat**: ${Array.from(mapelSet).join(', ') || '-'}` +
+    (catatanList.length ? `\n\n📝 **Catatan Kondisi Kelas Terbaru:**\n${catatanList.slice(0, 3).join('\n')}` : '');
+}
+
+/**
+ * Query cepat khusus Guru/Admin untuk pertanyaan tingkat kelas atau daftar siswa berisiko
+ */
+async function handleGuruClassOverviewQuery(message, userId, userRole) {
+  if (userRole !== 'guru' && userRole !== 'admin') return null;
+  if (!/(berisiko|risiko|alpa|bolos|bermasalah|rekap\s*kelas|daftar\s*siswa|siapa\s+saja)/i.test(message)) {
+    return null;
+  }
+
+  const accessibleSiswa = await getAccessibleSiswaList(userId, userRole, 200);
+  if (!accessibleSiswa.length) {
+    return {
+      reply: 'Belum ada siswa pada kelas yang Anda ampu.',
+      isAcademic: true,
+      options: []
+    };
+  }
+
+  const siswaIds = accessibleSiswa.map(s => s.id);
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - 28);
+  startDate.setHours(0, 0, 0, 0);
+
+  const recentAbsensi = await Absensi.findAll({
+    where: { siswa_id: { [Op.in]: siswaIds } },
+    attributes: ['siswa_id', 'status'],
+    include: [{
+      model: Jurnal,
+      where: { tanggal: { [Op.gte]: startDate } },
+      attributes: ['id']
+    }],
+    raw: true
+  });
+
+  const statsMap = new Map();
+  for (const a of recentAbsensi) {
+    if (!statsMap.has(a.siswa_id)) statsMap.set(a.siswa_id, { total: 0, hadir: 0, alpa: 0, izin: 0 });
+    const st = statsMap.get(a.siswa_id);
+    st.total++;
+    if (a.status === 'hadir') st.hadir++;
+    else if (a.status === 'tanpa_ket') st.alpa++;
+    else if (a.status === 'izin') st.izin++;
+  }
+
+  const ranked = accessibleSiswa
+    .map(s => {
+      const st = statsMap.get(s.id) || { total: 0, hadir: 0, alpa: 0, izin: 0 };
+      const pct = st.total > 0 ? Math.round((st.hadir / st.total) * 100) : 100;
+      return {
+        id: s.id,
+        nama: s.nama,
+        kelas: getKelasNama(s),
+        total: st.total,
+        alpa: st.alpa,
+        pct
+      };
+    })
+    .filter(s => s.alpa > 0 || (s.total >= 3 && s.pct < 80))
+    .sort((a, b) => (b.alpa - a.alpa) || (a.pct - b.pct))
+    .slice(0, 5);
+
+  if (ranked.length === 0) {
+    return {
+      reply: 'Berdasarkan pantauan 4 minggu terakhir, seluruh siswa pada kelas yang Anda ampu memiliki tingkat kehadiran baik dan tidak ada catatan alpa menonjol.',
+      isAcademic: true,
+      options: accessibleSiswa.slice(0, 4).map(s => s.nama)
+    };
+  }
+
+  const lines = ranked.map((s, idx) =>
+    `${idx + 1}. **${s.nama}** (${s.kelas}) — Kehadiran **${s.pct}%**, Alpa **${s.alpa}x**`
+  ).join('\n');
+
+  return {
+    reply: `Berikut daftar siswa yang memerlukan perhatian (4 minggu terakhir) pada kelas Anda:\n\n${lines}\n\nPilih nama siswa di bawah untuk melihat detail kehadiran, jurnal, atau nilainya:`,
+    isAcademic: true,
+    options: ranked.map(s => `Persentase kehadiran ${s.nama}`)
+  };
 }
 
 const ACADEMIC_SYSTEM_PROMPT = `
@@ -92,7 +223,8 @@ function isNonAcademicQuestion(message) {
     'materi', 'kelas', 'sekolah', 'siswa', 'guru', 'nilai', 'raport', 'pelajaran',
     'keaktifan', 'belajar', 'pertemuan', 'hadir', 'izin', 'alpha', 'alpa', 'sakit',
     'kondisi kelas', 'catatan', 'rata-rata', 'pertumbuhan', 'prestasi', 'keterlambatan',
-    'terlambat', 'disiplin', 'perilaku', 'tugas', 'ulangan', 'ujian', 'adinda'
+    'terlambat', 'disiplin', 'perilaku', 'tugas', 'ulangan', 'ujian', 'adinda',
+    'berisiko', 'risiko', 'peringatan', 'rekap'
   ];
 
   const lowerMsg = message.toLowerCase();
@@ -170,12 +302,13 @@ function extractSiswaName(message) {
  * Mengecek apakah pesan mengandung pertanyaan spesifik seputar akademik
  */
 function isSpecificQuery(message) {
-  const queryRegex = /(kehadiran|absensi|absen|persentase|jurnal|materi|mapel|mata\s+pelajaran|nilai|raport|keaktifan|perilaku|catatan|terlambat|alpa|izin|sakit|hadir|bagaimana|gimana|kenapa|mengapa|berapa|apa\s+saja|tolong|rangkum|ringkas|evaluasi|prestasi|rekap|tampilkan|cek|lihat|info)/i;
+  const queryRegex = /(kehadiran|absensi|absen|persentase|jurnal|materi|mapel|mata\s+pelajaran|nilai|raport|keaktifan|perilaku|catatan|terlambat|alpa|izin|sakit|hadir|bagaimana|gimana|kenapa|mengapa|berapa|apa\s+saja|tolong|rangkum|ringkas|evaluasi|prestasi|rekap|tampilkan|cek|lihat|info|berisiko|risiko)/i;
   return queryRegex.test(message);
 }
 
 // POST /api/chatbot/ask
 router.post('/ask', authMiddleware, async (req, res) => {
+  const reqStartedAt = Date.now();
   try {
     const { message, siswa_id } = req.body;
     const userId = req.user.id;
@@ -191,7 +324,8 @@ router.post('/ask', authMiddleware, async (req, res) => {
     if (isNonAcademicQuestion(trimmedMsg)) {
       return res.json({
         reply: 'Maaf, saya tidak dapat menjawab pertanyaan tersebut. Saya adalah Asisten AI Akademik yang hanya melayani pertanyaan seputar kegiatan akademik, absensi, jurnal pembelajaran, catatan guru, dan perkembangan belajar siswa di sekolah.',
-        isAcademic: false
+        isAcademic: false,
+        response_time_ms: Date.now() - reqStartedAt
       });
     }
 
@@ -225,7 +359,8 @@ router.post('/ask', authMiddleware, async (req, res) => {
               `Persentase kehadiran ${anak.nama}`,
               `Ringkasan keaktifan ${anak.nama}`,
               `Lihat nilai ${anak.nama}`
-            ]
+            ],
+            response_time_ms: Date.now() - reqStartedAt
           });
         }
       }
@@ -237,28 +372,42 @@ router.post('/ask', authMiddleware, async (req, res) => {
         : [];
       const exampleName = sampleSiswa.length > 0 ? sampleSiswa[0].nama : 'Nama Siswa';
       const firstWord = exampleName.split(' ')[0];
-      const studentOptions = sampleSiswa.map(s => s.nama);
+      const studentOptions = [
+        ...(userRole === 'guru' ? ['Siapa siswa berisiko di kelas saya?'] : []),
+        ...sampleSiswa.map(s => s.nama)
+      ];
 
       return res.json({
-        reply: `Halo ${roleTitle}! Selamat datang di **Asisten AI Akademik Sekolah ADINDA** 👋\n\nSaya siap membantu Anda menganalisis data akademik siswa secara cepat dan terintegrasi:\n1. 📋 **Ringkasan Pembelajaran & Jurnal**: Rangkuman materi mata pelajaran dan catatan mengajar.\n2. 📊 **Persentase & Rekap Kehadiran**: Tingkat kehadiran, sakit, izin, dan alpa siswa.\n3. 🌟 **Ringkasan Keaktifan Belajar**: Ketepatan jam hadir dan evaluasi kedisiplinan siswa.\n4. 📝 **Informasi Nilai & Perkembangan**: Pemantauan hasil evaluasi belajar siswa.\n\n💡 **Cara Memulai:**\nCukup ketikkan **nama siswa** yang ingin Anda periksa (contoh: *"${exampleName}"* atau *"Bagaimana kehadiran ${firstWord}?"*), atau pilih salah satu siswa di bawah ini:`,
+        reply: `Halo ${roleTitle}! Selamat datang di **Asisten AI Akademik Sekolah ADINDA** 👋\n\nSaya siap membantu Anda menganalisis data akademik siswa secara cepat dan terintegrasi:\n1. 📋 **Ringkasan Pembelajaran & Jurnal**: Rangkuman materi mata pelajaran dan catatan mengajar.\n2. 📊 **Persentase & Rekap Kehadiran**: Tingkat kehadiran, sakit, izin, dan alpa siswa.\n3. 🌟 **Ringkasan Keaktifan Belajar**: Ketepatan jam hadir dan evaluasi kedisiplinan siswa.\n4. 📝 **Informasi Nilai & Perkembangan**: Pemantauan hasil evaluasi belajar siswa.\n\n💡 **Cara Memulai:**\nCukup ketikkan **nama siswa** yang ingin Anda periksa (contoh: *"${exampleName}"* atau *"Bagaimana kehadiran ${firstWord}?"*), atau pilih salah satu opsi di bawah ini:`,
         isAcademic: true,
         isGreeting: true,
-        options: studentOptions
+        options: studentOptions,
+        response_time_ms: Date.now() - reqStartedAt
       });
     }
 
     // 3. Tentukan siswa yang ditanyakan
     let targetSiswaId = siswa_id ? parseInt(siswa_id) : null;
-    const siswaNameFromMessage = !targetSiswaId ? extractSiswaName(trimmedMsg) : null;
+    const siswaNameFromMessage = extractSiswaName(trimmedMsg);
     let siswaData = null;
 
-    if (targetSiswaId) {
+    // Jika tidak eksplisit menyebut nama siswa baru, coba resolve nama dari pesan dulu;
+    // jika tidak ketemu di pesan tapi punya targetSiswaId konteks, pakai targetSiswaId tersebut!
+    if (siswaNameFromMessage) {
+      const resolutionFromName = await resolveSiswaFromMessage(siswaNameFromMessage, userId, userRole);
+      if (resolutionFromName.status === 'found') {
+        siswaData = resolutionFromName.siswa;
+        targetSiswaId = siswaData.id;
+      }
+    }
+
+    if (!siswaData && targetSiswaId) {
       const access = await verifySiswaAccess(targetSiswaId, userId, userRole);
       if (!access.hasAccess) {
         return res.status(403).json({ error: access.error });
       }
       siswaData = access.siswa;
-    } else {
+    } else if (!siswaData) {
       const lookupText = siswaNameFromMessage || trimmedMsg;
       const resolution = await resolveSiswaFromMessage(lookupText, userId, userRole);
 
@@ -280,39 +429,57 @@ router.post('/ask', authMiddleware, async (req, res) => {
         } else {
           return res.status(404).json({ error: 'Anda belum memiliki data anak yang tercatat di sistem.' });
         }
-      } else if (resolution.status === 'ambiguous' || resolution.status === 'suggestions') {
-        const candidateOptions = resolution.candidates.map(s => s.nama);
-        const promptText = resolution.status === 'ambiguous'
-          ? `Ditemukan beberapa siswa yang cocok dengan **"${resolution.queryText}"**. Silakan pilih siswa yang Anda maksud:`
-          : `Siswa dengan nama **"${resolution.queryText}"** tidak ditemukan persis. Apakah maksud Anda salah satu siswa berikut?`;
-        return res.json({
-          reply: promptText,
-          isAcademic: true,
-          options: candidateOptions
-        });
-      } else if (resolution.status === 'no_access') {
-        const candidateOptions = resolution.candidates.map(s => s.nama);
-        return res.json({
-          reply: `Siswa dengan nama **"${resolution.queryText}"** berada di kelas lain yang tidak Anda ajar.${candidateOptions.length > 0 ? '\n\nBerikut beberapa siswa di kelas Anda yang dapat diperiksa:' : ''}`,
-          isAcademic: true,
-          options: candidateOptions
-        });
-      } else if (resolution.status === 'not_found') {
-        const candidateOptions = resolution.candidates.map(s => s.nama);
-        return res.json({
-          reply: `Siswa dengan nama **"${resolution.queryText}"** tidak ditemukan dalam data siswa yang dapat Anda akses.${candidateOptions.length > 0 ? '\n\nBerikut beberapa siswa yang tersedia untuk diperiksa:' : '\n\nBelum ada data siswa yang tersedia di sistem atau kelas Anda.'}`,
-          isAcademic: true,
-          options: candidateOptions
-        });
       } else {
-        const sampleSiswa = await getAccessibleSiswaList(userId, userRole, 4);
-        const exampleName = sampleSiswa.length > 0 ? sampleSiswa[0].nama : 'Nama Siswa';
-        const firstWord = exampleName.split(' ')[0];
-        return res.json({
-          reply: `Silakan sebutkan nama siswa atau pilih siswa yang ingin Anda tanyakan terlebih dahulu (contoh: *"${exampleName}"* atau *"Bagaimana kehadiran ${firstWord}?"*).`,
-          isAcademic: true,
-          options: sampleSiswa.map(s => s.nama)
-        });
+        // Cek apakah guru/admin bertanya tentang siswa berisiko / rekap kelas secara umum
+        const classOverview = await handleGuruClassOverviewQuery(trimmedMsg, userId, userRole);
+        if (classOverview) {
+          return res.json({
+            ...classOverview,
+            response_time_ms: Date.now() - reqStartedAt
+          });
+        }
+
+        if (resolution.status === 'ambiguous' || resolution.status === 'suggestions') {
+          const candidateOptions = resolution.candidates.map(s => s.nama);
+          const promptText = resolution.status === 'ambiguous'
+            ? `Ditemukan beberapa siswa yang cocok dengan **"${resolution.queryText}"**. Silakan pilih siswa yang Anda maksud:`
+            : `Siswa dengan nama **"${resolution.queryText}"** tidak ditemukan persis. Apakah maksud Anda salah satu siswa berikut?`;
+          return res.json({
+            reply: promptText,
+            isAcademic: true,
+            options: candidateOptions,
+            response_time_ms: Date.now() - reqStartedAt
+          });
+        } else if (resolution.status === 'no_access') {
+          const candidateOptions = resolution.candidates.map(s => s.nama);
+          return res.json({
+            reply: `Siswa dengan nama **"${resolution.queryText}"** berada di kelas lain yang tidak Anda ajar.${candidateOptions.length > 0 ? '\n\nBerikut beberapa siswa di kelas Anda yang dapat diperiksa:' : ''}`,
+            isAcademic: true,
+            options: candidateOptions,
+            response_time_ms: Date.now() - reqStartedAt
+          });
+        } else if (resolution.status === 'not_found') {
+          const candidateOptions = resolution.candidates.map(s => s.nama);
+          return res.json({
+            reply: `Siswa dengan nama **"${resolution.queryText}"** tidak ditemukan dalam data siswa yang dapat Anda akses.${candidateOptions.length > 0 ? '\n\nBerikut beberapa siswa yang tersedia untuk diperiksa:' : '\n\nBelum ada data siswa yang tersedia di sistem atau kelas Anda.'}`,
+            isAcademic: true,
+            options: candidateOptions,
+            response_time_ms: Date.now() - reqStartedAt
+          });
+        } else {
+          const sampleSiswa = await getAccessibleSiswaList(userId, userRole, 4);
+          const exampleName = sampleSiswa.length > 0 ? sampleSiswa[0].nama : 'Nama Siswa';
+          const firstWord = exampleName.split(' ')[0];
+          return res.json({
+            reply: `Silakan sebutkan nama siswa atau pilih siswa yang ingin Anda tanyakan terlebih dahulu (contoh: *"${exampleName}"* atau *"Bagaimana kehadiran ${firstWord}?"*).`,
+            isAcademic: true,
+            options: [
+              ...(userRole === 'guru' ? ['Siapa siswa berisiko di kelas saya?'] : []),
+              ...sampleSiswa.map(s => s.nama)
+            ],
+            response_time_ms: Date.now() - reqStartedAt
+          });
+        }
       }
     }
 
@@ -335,12 +502,31 @@ router.post('/ask', authMiddleware, async (req, res) => {
           `Persentase kehadiran ${siswaData.nama}`,
           `Ringkasan keaktifan ${siswaData.nama}`,
           `Lihat nilai ${siswaData.nama}`
-        ]
+        ],
+        response_time_ms: Date.now() - reqStartedAt
       });
     }
 
-    // 5. Jika pertanyaan spesifik terkait akademik, ambil data lengkap dan panggil Gemini AI
-    const { absensi: weeklyAbsensi, infoNote, nilai: studentNilai } = await getSiswaWeeklyActivity(targetSiswaId);
+    // 5. Cek cache respon chatbot untuk pertanyaan & siswa yang sama (TTL 45 detik)
+    const responseCacheKey = `resp:${userRole}:${userId}:${targetSiswaId}:${trimmedMsg.toLowerCase()}`;
+    const cachedResp = chatbotResponseCache.get(responseCacheKey);
+    if (cachedResp) {
+      return res.json({
+        ...cachedResp,
+        cached: true,
+        response_time_ms: Date.now() - reqStartedAt
+      });
+    }
+
+    // Ambil aktivitas mingguan (dengan cache singkat 30 detik per siswa)
+    const activityCacheKey = `act:${targetSiswaId}`;
+    let activity = siswaActivityCache.get(activityCacheKey);
+    if (!activity) {
+      activity = await getSiswaWeeklyActivity(targetSiswaId);
+      siswaActivityCache.set(activityCacheKey, activity, 30 * 1000);
+    }
+
+    const { absensi: weeklyAbsensi, infoNote, nilai: studentNilai } = activity;
     const academicContext = buildAcademicContext(siswaData, weeklyAbsensi, infoNote, studentNilai);
 
     const fullPrompt = `${ACADEMIC_SYSTEM_PROMPT}
@@ -349,17 +535,34 @@ ${academicContext}
 
 Pertanyaan pengguna: ${trimmedMsg}`;
 
-    const aiReply = await generateGeminiContent(fullPrompt);
+    let aiReply = '';
+    let source = 'gemini';
+    try {
+      aiReply = await generateGeminiContent(fullPrompt);
+    } catch (aiErr) {
+      console.warn('[Chatbot] Gemini gagal/timeout, memakai fallback deterministik:', aiErr.message);
+      aiReply = buildDeterministicAcademicReply(siswaData, weeklyAbsensi, studentNilai, trimmedMsg);
+      source = 'deterministic-fallback';
+    }
 
-    res.json({
+    const payload = {
       reply: aiReply,
       isAcademic: true,
+      source,
       siswa: {
         id: siswaData.id,
         nama: siswaData.nama,
         nis: siswaData.nis,
         kelas: getKelasNama(siswaData)
       }
+    };
+
+    chatbotResponseCache.set(responseCacheKey, payload, 45 * 1000);
+
+    res.json({
+      ...payload,
+      cached: false,
+      response_time_ms: Date.now() - reqStartedAt
     });
 
   } catch (error) {

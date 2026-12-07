@@ -10,7 +10,10 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="css/style.css?v=2" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="css/style.css?v=2.7" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/tab-sync.js"></script>
     <style>
@@ -122,7 +125,7 @@
         }
     </style>
 </head>
-<body>
+<body class="admin-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
     <div class="app-container">
         <!-- Sidebar -->
@@ -197,14 +200,29 @@
                         <p id="current-date">Memuat tanggal...</p>
                     </div>
                 </div>
-                <div class="user-profile d-flex align-items-center gap-3">
-                    <div class="text-end d-none d-sm-block">
-                        <div class="fw-bold" id="user-name">Admin</div>
-                        <small class="text-muted">Administrator</small>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="admin-dayrail" title="Waktu Indonesia Barat">
+                        <div class="admin-dayrail-top">
+                            <span class="admin-dayrail-label">Waktu WIB</span>
+                            <span class="admin-dayrail-time" id="admin-live-time">--:--</span>
+                        </div>
+                        <div class="admin-dayrail-track" aria-hidden="true">
+                            <span class="admin-dayrail-fill" id="admin-dayrail-fill"></span>
+                            <span class="admin-dayrail-marker" id="admin-dayrail-marker"></span>
+                        </div>
+                        <div class="admin-dayrail-scale" aria-hidden="true">
+                            <span>07.00</span><span>15.00</span>
+                        </div>
                     </div>
-                    <div class="stat-icon primary m-0" id="user-avatar" style="width:40px;height:40px;font-size:1rem;font-weight:700;overflow:hidden;border-radius:50%;">
-                        <span id="user-avatar-initial">A</span>
-                        <img id="user-avatar-img" src="" alt="Profile" class="d-none" style="width:100%;height:100%;object-fit:cover;">
+                    <div class="user-profile d-flex align-items-center gap-3">
+                        <div class="text-end d-none d-sm-block">
+                            <div class="fw-bold" id="user-name">Admin</div>
+                            <small class="text-muted">Administrator</small>
+                        </div>
+                        <div class="stat-icon primary m-0" id="user-avatar" style="width:40px;height:40px;font-size:1rem;font-weight:700;overflow:hidden;border-radius:50%;">
+                            <span id="user-avatar-initial">A</span>
+                            <img id="user-avatar-img" src="" alt="Profile" class="d-none" style="width:100%;height:100%;object-fit:cover;">
+                        </div>
                     </div>
                 </div>
             </header>
@@ -289,7 +307,7 @@
                 </div>
 
                 <!-- 2. AI Student Risk Alert Section -->
-                <div class="card mb-4 border-warning" style="border-left: 4px solid var(--warning-color) !important;">
+                <div class="card mb-4 admin-risk-card">
                     <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
                         <div class="card-title mb-0 text-dark">
                             <i class="bi bi-shield-exclamation text-warning me-2"></i>
@@ -1800,12 +1818,12 @@
     <!-- Chatbot Widget HTML -->
     <div class="chat-widget">
         <button class="chat-toggle" id="chat-toggle" onclick="toggleChat()" title="Buka Asisten AI">
-            <i class="bi bi-robot"></i>
+            <i class="bi bi-chat-square-dots-fill"></i>
             <span class="chat-badge" id="chat-badge">0</span>
         </button>
         <div class="chat-window" id="chat-window">
             <div class="chat-header">
-                <span><i class="bi bi-robot me-2"></i>Asisten AI Akademik</span>
+                <span><i class="bi bi-chat-square-dots me-2"></i>Asisten AI Akademik</span>
                 <button class="chat-close" onclick="toggleChat()" aria-label="Tutup">&times;</button>
             </div>
             <div class="chat-messages" id="chat-messages">

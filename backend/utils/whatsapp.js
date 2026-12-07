@@ -213,19 +213,28 @@ async function initializeWhatsApp() {
   // Helper: tunggu hasil inisialisasi client (timeout 120 detik)
   const waitInit = (clientInstance, timeoutMs = 120000) => {
     return new Promise((resolve) => {
-      const timeout = setTimeout(() => resolve('timeout'), timeoutMs);
-      const onReady = () => { clearTimeout(timeout); resolve('ready'); };
-      const onError = (err) => { clearTimeout(timeout); resolve(err); };
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timeout);
+        clientInstance.removeListener('ready', onReady);
+        clientInstance.removeListener('error', onError);
+      };
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(val);
+      };
+      const timeout = setTimeout(() => finish('timeout'), timeoutMs);
+      const onReady = () => finish('ready');
+      const onError = (err) => finish(err);
 
       clientInstance.once('ready', onReady);
       clientInstance.once('error', onError);
 
       clientInstance.initialize()
         .then(() => { /* wait for 'ready' event */ })
-        .catch((err) => { clearTimeout(timeout); resolve(err); });
-
-      clientInstance.removeListener('ready', onReady);
-      clientInstance.removeListener('error', onError);
+        .catch((err) => finish(err));
     });
   };
 
@@ -277,6 +286,22 @@ async function initializeWhatsApp() {
 initializeWhatsApp();
 
 /**
+ * Normalisasi nomor HP ke format internasional Indonesia (628xxxx) tanpa '+' atau spasi.
+ */
+function normalizePhoneNumber(rawPhone) {
+    if (!rawPhone) return '';
+    let digits = String(rawPhone).replace(/[^\d]/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0')) {
+        digits = '62' + digits.slice(1);
+    } else if (digits.startsWith('8')) {
+        digits = '62' + digits;
+    }
+    if (digits.length < 10 || digits.length > 15) return '';
+    return digits;
+}
+
+/**
  * Queue sistem sederhana untuk mengirim pesan
  */
 const messageQueue = [];
@@ -288,36 +313,53 @@ const processQueue = async () => {
 
     while (messageQueue.length > 0) {
         const task = messageQueue.shift(); // Get the first task
-        
+
         try {
             if (!isReady) {
-                console.log(`⏳ Menunggu WA Gateway siap untuk mengirim pesan ke ${task.phone}...`);
-                // Re-queue if not ready, wait a bit
+                const fatalStatuses = ['UNAVAILABLE', 'INIT_FAILED', 'AUTH_FAILURE', 'DISCONNECTED'];
+                if (fatalStatuses.includes(waStatus) || (task.waitRetries || 0) >= 10) {
+                    console.warn(`⚠️  WA Gateway belum siap (${waStatus}). Pesan ke ${task.phone} dicatat sebagai gagal/tertunda.`);
+                    try {
+                        await LogNotifikasi.create({
+                            pesan: task.message,
+                            no_tujuan: task.phone,
+                            siswa_id: task.siswaId,
+                            status: 'failed',
+                            keterangan: `WhatsApp Gateway belum terhubung (status: ${waStatus})`
+                        });
+                    } catch (dbErr) {}
+                    continue;
+                }
+
+                task.waitRetries = (task.waitRetries || 0) + 1;
+                console.log(`⏳ Menunggu WA Gateway siap (${task.waitRetries}/10) untuk mengirim pesan ke ${task.phone}...`);
                 messageQueue.unshift(task);
                 await delay(3000);
                 continue;
             }
 
-            // Format phone number
-            // Ensure no '+' and no leading '0' if it's supposed to be 62...
-            // the user requested international format "6281234567890"
-            const formattedPhone = `${task.phone}@c.us`;
+            const normalizedPhone = normalizePhoneNumber(task.phone);
+            if (!normalizedPhone) {
+                throw new Error(`Format nomor WhatsApp tidak valid: ${task.phone}`);
+            }
+
+            const formattedPhone = `${normalizedPhone}@c.us`;
 
             const logEntry = await LogNotifikasi.create({
                 pesan: task.message,
-                no_tujuan: task.phone,
+                no_tujuan: normalizedPhone,
                 siswa_id: task.siswaId,
                 status: 'pending'
             });
 
-            console.log(`📤 Mengirim pesan WA ke ${task.phone} ...`);
+            console.log(`📤 Mengirim pesan WA ke ${normalizedPhone} ...`);
             if (!activeClient) {
                 throw new Error('WhatsApp client belum diinisialisasi');
             }
             await activeClient.sendMessage(formattedPhone, task.message);
-            
+
             await logEntry.update({ status: 'sent', keterangan: 'Berhasil dikirim' });
-            console.log(`✅ Pesan WA terkirim ke ${task.phone}`);
+            console.log(`✅ Pesan WA terkirim ke ${normalizedPhone}`);
 
         } catch (error) {
             console.error(`❌ Gagal mengirim pesan WA ke ${task.phone}:`, error);
@@ -325,7 +367,7 @@ const processQueue = async () => {
                 if (task.siswaId) {
                     await LogNotifikasi.create({
                         pesan: task.message,
-                        no_tujuan: task.phone,
+                        no_tujuan: normalizePhoneNumber(task.phone) || String(task.phone),
                         siswa_id: task.siswaId,
                         status: 'failed',
                         keterangan: error.message
@@ -334,8 +376,8 @@ const processQueue = async () => {
             } catch (dbErr) {}
         }
 
-        // Delay 1-2 seconds between messages as requested
-        await delay(1500 + Math.random() * 500); 
+        // Delay 1.5-2 seconds between messages to reduce WhatsApp spam block risk
+        await delay(1500 + Math.random() * 500);
     }
 
     isProcessingQueue = false;
@@ -348,17 +390,18 @@ const processQueue = async () => {
  * @param {number} siswaId - (Optional) Siswa ID for logging
  */
 const sendWhatsAppMessage = (phone, message, siswaId = null) => {
-    if (!phone) return;
-    
-    // Add to queue
-    messageQueue.push({ phone, message, siswaId });
-    
-    // Process queue in background
+    const normalized = normalizePhoneNumber(phone);
+    if (!normalized) {
+        return { queued: false, error: 'Nomor WhatsApp tidak valid', phone: null, wa_status: waStatus };
+    }
+
+    messageQueue.push({ phone: normalized, message, siswaId, waitRetries: 0 });
     processQueue().catch(console.error);
+    return { queued: true, phone: normalized, wa_status: waStatus, ready: isReady };
 };
 
 const getWaStatus = () => {
-    return { status: waStatus, qr: waQrCode, error: waError };
+    return { status: waStatus, qr: waQrCode, error: waError, ready: isReady };
 };
 
 /**
@@ -398,6 +441,7 @@ async function refreshQr() {
 module.exports = {
     client: activeClient,
     sendWhatsAppMessage,
+    normalizePhoneNumber,
     getWaStatus,
     logoutWa,
     refreshQr

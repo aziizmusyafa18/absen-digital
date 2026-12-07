@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { Guru, OrangTua, Siswa } = require('../models');
 const { authMiddleware } = require('../middleware/auth');
+const guruRoutes = require('./guru');
 const router = express.Router();
 
 // Configure multer for profile pictures
@@ -120,6 +121,10 @@ router.put('/profile', authMiddleware, upload.single('foto'), async (req, res) =
     }
 
     await user.update(updateData);
+
+    if (role === 'guru' || role === 'admin') {
+      guruRoutes.invalidateGuruCaches(userId);
+    }
 
     res.json({
       success: true,

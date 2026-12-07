@@ -1,4 +1,6 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { generateGeminiText, TTLCache } = require('./aiClient');
+
+const jimAnalysisCache = new TTLCache(200);
 
 /**
  * ============================================================
@@ -383,6 +385,14 @@ async function analyzeJournalWithGemini(jurnal, options = {}) {
         return generateFallbackAnalysis(jurnal, richness, sanitizedCatatan);
     }
 
+    const cacheKey = `jim:${jurnal.id || 'preview'}:${richness.skor}:${sanitizedCatatan.length}`;
+    if (!options.force && jurnal.id) {
+        const cached = jimAnalysisCache.get(cacheKey);
+        if (cached) {
+            return cached;
+        }
+    }
+
     // Format User Prompt
     const userPrompt = `Lakukan analisis pedagogik terhadap Jurnal Kegiatan Belajar Mengajar (KBM) berikut sesuai SYSTEM PROMPT ADINDA JIM v1.0.
 
@@ -404,37 +414,31 @@ PETUNJUK PENTING:
 1. Pastikan memilih Mode yang tepat (${richness.mode}) sesuai level kekayaan ${richness.level.toUpperCase()}.
 2. Kembalikan HANYA format JSON valid tanpa tag markdown selain \`\`\`json jika perlu. Jangan sertakan teks lain di luar JSON.`;
 
-    const preferredModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const modelsToTry = [preferredModel, 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-1.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
+    try {
+        const { text: responseText, model: modelName } = await generateGeminiText(userPrompt, {
+            systemInstruction: SYSTEM_PROMPT_JIM,
+            timeoutMs: 10000,
+            temperature: 0.25,
+            maxOutputTokens: 1600,
+            tag: 'JIM AI'
+        });
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    let lastError = null;
-
-    for (const modelName of modelsToTry) {
-        try {
-            const model = genAI.getGenerativeModel({
-                model: modelName,
-                systemInstruction: SYSTEM_PROMPT_JIM
-            });
-
-            const result = await model.generateContent(userPrompt);
-            const responseText = result.response.text().trim();
-            const parsed = extractAndValidateJson(responseText, richness, jurnal, sanitizedCatatan);
-
-            if (parsed) {
-                return {
-                    source: `gemini_ai (${modelName})`,
-                    ...parsed
-                };
-            }
-        } catch (err) {
-            console.warn(`[JIM AI] Model ${modelName} gagal: ${err.message}. Mencoba model alternatif...`);
-            lastError = err;
+        const parsed = extractAndValidateJson(responseText, richness, jurnal, sanitizedCatatan);
+        if (parsed) {
+            const finalResult = {
+                source: `gemini_ai (${modelName})`,
+                ...parsed
+            };
+            if (jurnal.id) jimAnalysisCache.set(cacheKey, finalResult, 10 * 60 * 1000);
+            return finalResult;
         }
+    } catch (err) {
+        console.warn(`[JIM AI] Panggilan Gemini gagal (${err?.message}). Menggunakan generator fallback berbasis aturan.`);
     }
 
-    console.warn(`[JIM AI] Seluruh panggilan Gemini gagal (${lastError?.message}). Menggunakan generator fallback berbasis aturan.`);
-    return generateFallbackAnalysis(jurnal, richness, sanitizedCatatan);
+    const fallbackResult = generateFallbackAnalysis(jurnal, richness, sanitizedCatatan);
+    if (jurnal.id) jimAnalysisCache.set(cacheKey, fallbackResult, 2 * 60 * 1000);
+    return fallbackResult;
 }
 
 /**
@@ -610,6 +614,11 @@ function extractAndValidateJson(rawText, richness, jurnal, sanitizedCatatan) {
             cleanText = cleanText.split('```json')[1].split('```')[0].trim();
         } else if (cleanText.includes('```')) {
             cleanText = cleanText.split('```')[1].split('```')[0].trim();
+        }
+        const firstBrace = cleanText.indexOf('{');
+        const lastBrace = cleanText.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+            cleanText = cleanText.slice(firstBrace, lastBrace + 1);
         }
 
         const data = JSON.parse(cleanText);
