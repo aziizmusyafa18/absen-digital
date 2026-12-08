@@ -14,7 +14,7 @@
         <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
         <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </noscript>
-    <link href="css/style.css?v=2.5" rel="stylesheet">
+    <link href="css/style.css?v=2.8" rel="stylesheet">
     <script>
         (function () {
             try {
@@ -144,7 +144,7 @@
         }
     </style>
 </head>
-<body class="bg-main guru-shell">
+<body class="bg-main guru-shell dash-shell">
     <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
     <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
 
@@ -216,22 +216,37 @@
                     </div>
                 </div>
 
-                <div class="user-profile d-flex align-items-center gap-3">
-                    <div class="text-end d-none d-sm-block">
-                        <div class="fw-bold" id="user-name">Guru</div>
-                        <small class="guru-muted-strong" id="user-role">Pengajar</small>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="admin-dayrail" title="Waktu Indonesia Barat">
+                        <div class="admin-dayrail-top">
+                            <span class="admin-dayrail-label">Waktu WIB</span>
+                            <span class="admin-dayrail-time" id="guru-live-time">--:--</span>
+                        </div>
+                        <div class="admin-dayrail-track" aria-hidden="true">
+                            <span class="admin-dayrail-fill" id="guru-dayrail-fill"></span>
+                            <span class="admin-dayrail-marker" id="guru-dayrail-marker"></span>
+                        </div>
+                        <div class="admin-dayrail-scale" aria-hidden="true">
+                            <span>07.00</span><span>15.00</span>
+                        </div>
                     </div>
-                    <button type="button" id="user-avatar-container" class="guru-avatar-btn" data-bs-toggle="modal" data-bs-target="#accountModal" aria-haspopup="dialog" aria-label="Buka menu akun saya">
-                        <span id="user-avatar-initial">G</span>
-                        <img id="user-avatar-img" src="" alt="Foto profil guru" width="44" height="44" class="d-none">
-                    </button>
+                    <div class="user-profile d-flex align-items-center gap-3">
+                        <div class="text-end d-none d-sm-block">
+                            <div class="fw-bold" id="user-name">Guru</div>
+                            <small class="guru-muted-strong" id="user-role">Pengajar</small>
+                        </div>
+                        <button type="button" id="user-avatar-container" class="guru-avatar-btn" data-bs-toggle="modal" data-bs-target="#accountModal" aria-haspopup="dialog" aria-label="Buka menu akun saya">
+                            <span id="user-avatar-initial">G</span>
+                            <img id="user-avatar-img" src="" alt="Foto profil guru" width="44" height="44" class="d-none">
+                        </button>
+                    </div>
                 </div>
             </header>
 
             <div class="guru-workspace-body">
                 <!-- VIEW 1: RINGKASAN KERJA GURU -->
                 <section id="view-workspace" class="guru-view" aria-labelledby="workspace-page-title">
-                    <div class="workspace-banner">
+                    <div class="workspace-banner page-reveal reveal-1">
                         <div class="workspace-banner-text">
                             <h2 class="workspace-greeting" id="workspace-greeting">Selamat bertugas</h2>
                             <p class="workspace-meta" id="workspace-teacher-meta">Memuat data penugasan mengajar...</p>
@@ -248,23 +263,23 @@
                         </div>
                     </div>
 
-                    <div id="workspace-stats-row" class="workspace-metrics" aria-live="polite">
-                        <div class="workspace-metric-card">
+                    <div id="workspace-stats-row" class="workspace-metrics page-reveal reveal-2" aria-live="polite">
+                        <div class="workspace-metric-card page-reveal reveal-2">
                             <span class="workspace-metric-label">Kelas Diampu</span>
                             <strong class="workspace-metric-value" id="ws-stat-kelas">-</strong>
                             <span class="workspace-metric-note" id="ws-stat-kelas-note">Memuat...</span>
                         </div>
-                        <div class="workspace-metric-card">
+                        <div class="workspace-metric-card page-reveal reveal-2">
                             <span class="workspace-metric-label">Total Siswa Diampu</span>
                             <strong class="workspace-metric-value" id="ws-stat-siswa">-</strong>
                             <span class="workspace-metric-note">Siswa aktif pada kelas diampu</span>
                         </div>
-                        <div class="workspace-metric-card">
+                        <div class="workspace-metric-card page-reveal reveal-2">
                             <span class="workspace-metric-label">Absensi &amp; Jurnal Hari Ini</span>
                             <strong class="workspace-metric-value" id="ws-stat-selesai">-</strong>
                             <span class="workspace-metric-note" id="ws-stat-belum-note">Memuat...</span>
                         </div>
-                        <div class="workspace-metric-card">
+                        <div class="workspace-metric-card page-reveal reveal-2">
                             <span class="workspace-metric-label">Kehadiran Tercatat Hari Ini</span>
                             <strong class="workspace-metric-value" id="ws-stat-hadir">-</strong>
                             <span class="workspace-metric-note" id="ws-stat-hadir-note">Memuat...</span>
@@ -273,7 +288,7 @@
 
                     <div class="workspace-grid">
                         <div class="workspace-col-main">
-                            <section class="panel-surface" aria-labelledby="heading-schedule">
+                            <section class="panel-surface page-reveal reveal-3" aria-labelledby="heading-schedule">
                                 <div class="panel-head">
                                     <div>
                                         <h2 class="panel-title" id="heading-schedule">Jadwal &amp; Penugasan Mengajar Hari Ini</h2>
@@ -289,7 +304,7 @@
                                 </div>
                             </section>
 
-                            <section class="panel-surface" aria-labelledby="heading-progress">
+                            <section class="panel-surface page-reveal reveal-4" aria-labelledby="heading-progress">
                                 <div class="panel-head">
                                     <div>
                                         <h2 class="panel-title" id="heading-progress">Progres Absensi, Jurnal, &amp; Nilai</h2>
@@ -309,7 +324,7 @@
                         </div>
 
                         <div class="workspace-col-side">
-                            <section class="panel-surface" aria-labelledby="heading-reminders">
+                            <section class="panel-surface page-reveal reveal-5" aria-labelledby="heading-reminders">
                                 <div class="panel-head">
                                     <div>
                                         <h2 class="panel-title" id="heading-reminders">Pengingat &amp; Informasi</h2>
@@ -324,7 +339,7 @@
                                 </div>
                             </section>
 
-                            <section class="panel-surface" aria-labelledby="heading-activity">
+                            <section class="panel-surface page-reveal reveal-6" aria-labelledby="heading-activity">
                                 <div class="panel-head">
                                     <div>
                                         <h2 class="panel-title" id="heading-activity">Aktivitas Terbaru</h2>
@@ -339,7 +354,7 @@
                                 </div>
                             </section>
 
-                            <section class="panel-surface" aria-labelledby="heading-risk-shortcut">
+                            <section class="panel-surface page-reveal reveal-7" aria-labelledby="heading-risk-shortcut">
                                 <div class="panel-head mb-2">
                                     <div>
                                         <h2 class="panel-title" id="heading-risk-shortcut">Pemantauan Siswa Berisiko</h2>
@@ -354,7 +369,7 @@
                         </div>
                     </div>
 
-                    <section class="panel-surface mt-4" aria-labelledby="heading-ws-history">
+                    <section class="panel-surface mt-4 page-reveal reveal-8" aria-labelledby="heading-ws-history">
                         <div class="panel-head">
                             <div>
                                 <h2 class="panel-title" id="heading-ws-history">Riwayat Absensi Terakhir</h2>
@@ -1204,9 +1219,11 @@
             if (chatUnreadCount > 0) {
                 badge.textContent = chatUnreadCount > 9 ? '9+' : String(chatUnreadCount);
                 badge.style.display = 'flex';
+                badge.classList.add('pulse');
             } else {
                 badge.textContent = '0';
                 badge.style.display = 'none';
+                badge.classList.remove('pulse');
             }
         }
 
@@ -1395,6 +1412,41 @@
                 updateChatBadge();
             }
         });
+    </script>
+    <script>
+        // Dayrail WIB live untuk top-bar guru. Presentasional, tidak menyentuh logic.
+        (function initGuruDayrail() {
+            const timeEl = document.getElementById('guru-live-time');
+            const fillEl = document.getElementById('guru-dayrail-fill');
+            const markerEl = document.getElementById('guru-dayrail-marker');
+            if (!timeEl || !fillEl || !markerEl) return;
+
+            const SCHOOL_START = 7 * 60;   // 07.00
+            const SCHOOL_END = 15 * 60;    // 15.00
+            const SPAN = SCHOOL_END - SCHOOL_START;
+
+            function update() {
+                const d = new Date();
+                const parts = new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Asia/Jakarta',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                }).formatToParts(d);
+                const hour = Number(parts.find(p => p.type === 'hour').value);
+                const minute = Number(parts.find(p => p.type === 'minute').value);
+
+                timeEl.textContent = String(hour).padStart(2, '0') + '.' + String(minute).padStart(2, '0');
+
+                const wibMinutes = hour * 60 + minute;
+                const pct = Math.max(0, Math.min(100, ((wibMinutes - SCHOOL_START) / SPAN) * 100));
+                fillEl.style.width = pct + '%';
+                markerEl.style.left = pct + '%';
+            }
+
+            update();
+            setInterval(update, 1000);
+        })();
     </script>
 </body>
 </html>

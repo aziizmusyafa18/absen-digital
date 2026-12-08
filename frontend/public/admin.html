@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link href="css/style.css?v=2.7" rel="stylesheet">
+    <link href="css/style.css?v=2.8" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/tab-sync.js"></script>
     <style>
@@ -125,7 +125,7 @@
         }
     </style>
 </head>
-<body class="admin-shell">
+<body class="dash-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
     <div class="app-container">
         <!-- Sidebar -->
@@ -190,9 +190,9 @@
         <!-- Main Content -->
         <main class="main-content">
             <!-- Top Bar -->
-            <header class="top-bar">
+            <header class="top-bar page-reveal reveal-1">
                 <div class="d-flex align-items-center gap-3">
-                    <button class="btn btn-outline sidebar-toggle-btn d-lg-flex d-none" id="sidebar-toggle-btn" aria-expanded="false" aria-controls="sidebar" aria-label="Toggle sidebar">
+                    <button class="btn btn-outline sidebar-toggle-btn d-lg-flex d-none" id="sidebar-toggle-btn" onclick="toggleSidebar()" aria-expanded="false" aria-controls="sidebar" aria-label="Toggle sidebar">
                         <i class="bi bi-list"></i>
                     </button>
                     <div class="page-info">
@@ -230,32 +230,32 @@
             <!-- Page Content -->
             <div class="p-4">
                 <!-- Stats Grid -->
-                <div class="stat-grid">
-                    <div class="stat-card">
+                <div class="stat-grid page-reveal reveal-2">
+                    <div class="stat-card admin-pulse page-reveal reveal-2">
                         <div class="stat-icon primary"><i class="bi bi-journal-check"></i></div>
                         <div class="stat-details">
-                            <h3 id="total-jurnal">0</h3>
+                            <h3 id="total-jurnal" class="stat-count">0</h3>
                             <p>Absen Hari Ini</p>
                         </div>
                     </div>
-                    <div class="stat-card">
+                    <div class="stat-card admin-pulse page-reveal reveal-2">
                         <div class="stat-icon success"><i class="bi bi-people-fill"></i></div>
                         <div class="stat-details">
-                            <h3 id="total-siswa-hadir">0</h3>
+                            <h3 id="total-siswa-hadir" class="stat-count">0</h3>
                             <p>Siswa Hadir</p>
                         </div>
                     </div>
-                    <div class="stat-card">
+                    <div class="stat-card admin-pulse page-reveal reveal-2">
                         <div class="stat-icon warning"><i class="bi bi-person-badge"></i></div>
                         <div class="stat-details">
-                            <h3 id="total-guru">-</h3>
+                            <h3 id="total-guru" class="stat-count">-</h3>
                             <p>Total Guru</p>
                         </div>
                     </div>
-                    <div class="stat-card">
+                    <div class="stat-card admin-pulse page-reveal reveal-2">
                         <div class="stat-icon danger"><i class="bi bi-mortarboard"></i></div>
                         <div class="stat-details">
-                            <h3 id="total-siswa">-</h3>
+                            <h3 id="total-siswa" class="stat-count">-</h3>
                             <p>Total Siswa</p>
                         </div>
                     </div>
@@ -264,7 +264,7 @@
                 <!-- 1. Attendance Analytics & Trends Section -->
                 <div class="row g-4 mb-4">
                     <div class="col-lg-8">
-                        <div class="card h-100 mb-0">
+                        <div class="card h-100 mb-0 page-reveal reveal-3">
                             <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
                                 <div class="card-title mb-0">
                                     <i class="bi bi-graph-up-arrow text-primary me-1"></i>
@@ -278,14 +278,14 @@
                                 </div>
                             </div>
                             <div class="card-body">
-                                <div style="height: 280px; position: relative;">
+                                <div id="attendanceTrendContainer" style="height: 280px; position: relative;">
                                     <canvas id="attendanceTrendChart"></canvas>
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="col-lg-4">
-                        <div class="card h-100 mb-0">
+                        <div class="card h-100 mb-0 page-reveal reveal-4">
                             <div class="card-header border-0 bg-transparent">
                                 <div class="card-title mb-0">
                                     <i class="bi bi-pie-chart-fill text-success me-1"></i>
@@ -293,7 +293,7 @@
                                 </div>
                             </div>
                             <div class="card-body d-flex flex-column justify-content-center align-items-center">
-                                <div style="height: 220px; width: 100%; position: relative;">
+                                <div id="attendanceDonutContainer" style="height: 220px; width: 100%; position: relative;">
                                     <canvas id="attendanceDonutChart"></canvas>
                                 </div>
                                 <div class="mt-3 text-center text-muted small">
@@ -307,7 +307,7 @@
                 </div>
 
                 <!-- 2. AI Student Risk Alert Section -->
-                <div class="card mb-4 admin-risk-card">
+                <div class="card mb-4 admin-risk-card page-reveal reveal-5">
                     <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
                         <div class="card-title mb-0 text-dark">
                             <i class="bi bi-shield-exclamation text-warning me-2"></i>
@@ -344,7 +344,7 @@
                 </div>
 
                 <!-- 3. Real-time Attendance Activity -->
-                <div class="card mb-4">
+                <div class="card mb-4 page-reveal reveal-6">
                     <div class="card-header border-0 bg-transparent">
                         <div class="card-title mb-0">
                             <i class="bi bi-broadcast text-danger me-1"></i>
@@ -391,7 +391,7 @@
                 </div>
 
                 <!-- 4. Class Attendance Overview Section -->
-                <div class="card mb-4">
+                <div class="card mb-4 page-reveal reveal-7">
                     <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
                         <div class="card-title mb-0">
                             <i class="bi bi-building-check text-info me-1"></i>
@@ -426,7 +426,7 @@
                 </div>
 
                 <!-- 5. WhatsApp Notification History & AI Queue -->
-                <div class="card mb-4">
+                <div class="card mb-4 page-reveal reveal-8">
                     <div class="card-header border-0 bg-transparent d-flex justify-content-between align-items-center">
                         <div class="card-title mb-0">
                             <i class="bi bi-whatsapp text-success me-1"></i>
@@ -808,6 +808,7 @@
 
         window.toggleSidebar = function() {
             const isMobile = window.innerWidth <= 992;
+            const toggleBtn = document.getElementById('sidebar-toggle-btn');
             if (isMobile) {
                 if (sidebarEl.classList.contains('open')) {
                     window.closeSidebarMobile();
@@ -816,10 +817,12 @@
                     overlayEl.classList.add('show');
                     localStorage.setItem('sidebarMobileOpen', 'true');
                 }
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(sidebarEl.classList.contains('open')));
             } else {
-                sidebarEl.classList.toggle('collapsed');
+                const collapsed = sidebarEl.classList.toggle('collapsed');
                 mainContentEl.classList.toggle('expanded');
-                localStorage.setItem('sidebarCollapsed', sidebarEl.classList.contains('collapsed'));
+                localStorage.setItem('sidebarCollapsed', collapsed);
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(!collapsed));
             }
         };
 
@@ -866,6 +869,40 @@
         const now = new Date();
         const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
         document.getElementById('current-date').textContent = now.toLocaleDateString('id-ID', options);
+
+        // Live WIB dayrail: jam + posisi marker sehari sekolah (07.00-15.00)
+        (function initAdminDayrail() {
+            const timeEl = document.getElementById('admin-live-time');
+            const fillEl = document.getElementById('admin-dayrail-fill');
+            const markerEl = document.getElementById('admin-dayrail-marker');
+            if (!timeEl || !fillEl || !markerEl) return;
+
+            const SCHOOL_START = 7 * 60;   // 07.00
+            const SCHOOL_END = 15 * 60;    // 15.00
+            const SPAN = SCHOOL_END - SCHOOL_START;
+
+            function update() {
+                const d = new Date();
+                const parts = new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Asia/Jakarta',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                }).formatToParts(d);
+                const hour = Number(parts.find(p => p.type === 'hour').value);
+                const minute = Number(parts.find(p => p.type === 'minute').value);
+
+                timeEl.textContent = String(hour).padStart(2, '0') + '.' + String(minute).padStart(2, '0');
+
+                const wibMinutes = hour * 60 + minute;
+                const pct = Math.max(0, Math.min(100, ((wibMinutes - SCHOOL_START) / SPAN) * 100));
+                fillEl.style.width = pct + '%';
+                markerEl.style.left = pct + '%';
+            }
+
+            update();
+            setInterval(update, 1000);
+        })();
 
         const toastEl = document.getElementById('notification');
         const toast = new bootstrap.Toast(toastEl, { delay: 5000 });
@@ -1082,8 +1119,8 @@
                 }
             });
 
-            // Donut Chart - ambil container dulu, baru cek data
-            const donutContainer = document.getElementById('attendanceDonutChart').parentElement;
+            // Donut Chart - pakai wrapper tetap agar tetap ada meski canvas diganti empty-state
+            const donutContainer = document.getElementById('attendanceDonutContainer') || document.getElementById('attendanceDonutChart')?.parentElement;
             if (donutChartInstance) { donutChartInstance.destroy(); donutChartInstance = null; }
 
             if (totalHadir === 0 && totalIzin === 0 && totalAlpha === 0) {
@@ -1125,7 +1162,7 @@
             }
 
         // Trend Chart (7 days - real data from jurnal)
-            const trendContainer = document.getElementById('attendanceTrendChart').parentElement;
+            const trendContainer = document.getElementById('attendanceTrendContainer') || document.getElementById('attendanceTrendChart')?.parentElement;
 
             const trendLabels = [];
             const trendValues = [];
@@ -1451,6 +1488,7 @@
                 chatUnreadCount = 0;
                 badge.textContent = '0';
                 badge.style.display = 'none';
+                badge.classList.remove('pulse');
             }
         }
 
@@ -1537,8 +1575,10 @@
                     addChatMessage(data.reply, 'ai', data.options);
                     if (!data.isAcademic) {
                         chatUnreadCount++;
-                        document.getElementById('chat-badge').textContent = chatUnreadCount;
-                        document.getElementById('chat-badge').style.display = 'flex';
+                        const badge = document.getElementById('chat-badge');
+                        badge.textContent = chatUnreadCount;
+                        badge.style.display = 'flex';
+                        if (chatUnreadCount > 0) badge.classList.add('pulse');
                     }
                 } else {
                     const err = await res.json().catch(() => ({}));
