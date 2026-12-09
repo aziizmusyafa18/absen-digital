@@ -136,6 +136,26 @@
     });
   }
 
+  function formatDatePartsWIB(dateString) {
+    if (!dateString) return { date: '-', time: '' };
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return { date: '-', time: '' };
+    return {
+      date: d.toLocaleDateString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+      time: d.toLocaleTimeString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }) + ' WIB',
+    };
+  }
+
   function getWibGreeting(nowDate, guruName) {
     const wibHour = Number(new Intl.DateTimeFormat('en-GB', {
       hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta',
@@ -1146,13 +1166,73 @@
     }
   }
 
+  function formatNilaiScore(value) {
+    return Number(value).toFixed(1).replace('.', ',');
+  }
+
+  function updateNilaiSummary() {
+    var inputs = $$('#siswa-list-nilai .nilai-input');
+    var total = inputs.length;
+    var filled = 0;
+    var sum = 0;
+
+    inputs.forEach(function (input) {
+      var raw = String(input.value || '').trim();
+      if (!raw) return;
+      var num = parseFloat(raw);
+      if (isNaN(num) || num < 0 || num > 100) return;
+      filled += 1;
+      sum += num;
+    });
+
+    var changed = (state.nilaiData || []).filter(function (nd) {
+      var raw = String(nd.nilai === null || nd.nilai === undefined ? '' : nd.nilai).trim();
+      if (!raw) return false;
+      var num = parseFloat(raw);
+      return !isNaN(num) && num >= 0 && num <= 100;
+    }).length;
+
+    var filledEl = $('#nilai-stat-filled');
+    var totalEl = $('#nilai-stat-total');
+    var avgEl = $('#nilai-stat-average');
+    var hintEl = $('#nilai-sheet-hint');
+    var submitBtn = $('#btn-submit-nilai');
+
+    if (filledEl) filledEl.textContent = String(filled);
+    if (totalEl) totalEl.textContent = String(total);
+    if (avgEl) avgEl.textContent = filled ? formatNilaiScore(sum / filled) : '-';
+
+    if (hintEl) {
+      if (total === 0) {
+        hintEl.textContent = 'Pilih kelas untuk mulai mengisi nilai.';
+      } else if (filled === 0) {
+        hintEl.textContent = 'Belum ada nilai diisi. Masukkan nilai 0 sampai 100 pada kolom siswa.';
+      } else if (changed === 0) {
+        hintEl.textContent = 'Nilai tersimpan ditampilkan. Ubah atau isi nilai untuk menyimpan pembaruan.';
+      } else {
+        hintEl.textContent = filled + ' dari ' + total + ' siswa terisi. Nilai kosong tidak disimpan.';
+      }
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = changed === 0;
+    }
+  }
+
   function renderNilaiTable(students, kelas, existingNilai) {
     var container = $('#siswa-list-nilai');
     if (!container) return;
 
+    var summaryEl = $('#nilai-fill-summary');
+    if (summaryEl) {
+      var mapelLabel = ($('#nilai-mapel')?.value || kelas.mata_pelajaran || '').trim();
+      summaryEl.textContent = 'Kelas ' + (kelas.nama || '-') + (mapelLabel ? ' · ' + mapelLabel : '') + '.';
+    }
+
     if (!students || students.length === 0) {
       showSection('nilai-table-wrap', false);
       showEmpty('nilai-students-state', 'bi-people', 'Belum ada siswa', 'Kelas ' + escapeHtml(kelas.nama || '-') + ' belum memiliki siswa terdaftar.', null);
+      updateNilaiSummary();
       return;
     }
 
@@ -1166,12 +1246,30 @@
 
     var html = students.map(function (s) {
       var existingValue = nilaiMap[s.id] !== undefined ? nilaiMap[s.id] : '';
-      return '<tr><td><div class="d-flex align-items-center gap-2"><div class="risk-avatar" style="width:32px;height:32px;font-size:0.75rem;">' + escapeHtml((s.nama || 'S').charAt(0).toUpperCase()) + '</div><div><strong class="d-block text-main small">' + escapeHtml(s.nama) + '</strong><span class="text-muted small">NIS: ' + escapeHtml(s.nis || '-') + '</span></div></div></td><td class="text-muted small">' + escapeHtml(s.nis || '-') + '</td><td><input type="number" class="form-control form-control-sm nilai-input text-center" min="0" max="100" value="' + escapeHtml(existingValue) + '" data-siswa="' + s.id + '" oninput="window.adindaWorkspace.onNilaiChange(' + s.id + ', this.value)" placeholder="0-100"></td></tr>';
+      var initial = escapeHtml((s.nama || 'S').charAt(0).toUpperCase());
+      return '<tr class="nilai-row">' +
+        '<td class="nilai-student-cell">' +
+          '<div class="nilai-student">' +
+            '<span class="nilai-avatar" aria-hidden="true">' + initial + '</span>' +
+            '<span class="nilai-student-text">' +
+              '<strong>' + escapeHtml(s.nama) + '</strong>' +
+              '<span>NIS ' + escapeHtml(s.nis || '-') + '</span>' +
+            '</span>' +
+          '</div>' +
+        '</td>' +
+        '<td class="nilai-score-cell">' +
+          '<div class="nilai-score-field">' +
+            '<input type="number" class="form-control form-control-sm nilai-input text-center" min="0" max="100" step="1" inputmode="numeric" value="' + escapeHtml(existingValue) + '" data-siswa="' + s.id + '" placeholder="0" autocomplete="off" aria-label="Nilai untuk ' + escapeHtml(s.nama) + '">' +
+            '<span class="nilai-score-suffix" aria-hidden="true">/100</span>' +
+          '</div>' +
+        '</td>' +
+      '</tr>';
     }).join('');
 
     container.innerHTML = html;
     showSection('nilai-students-state', false);
     showSection('nilai-table-wrap', true);
+    updateNilaiSummary();
   }
 
   async function loadNilaiForClass(kelasId) {
@@ -1208,6 +1306,8 @@
         input.classList.remove('is-invalid');
       }
     }
+
+    updateNilaiSummary();
   }
 
   async function submitNilai() {
@@ -1280,6 +1380,15 @@
   }
 
   $('#btn-submit-nilai')?.addEventListener('click', submitNilai);
+
+  var nilaiListEl = $('#siswa-list-nilai');
+  if (nilaiListEl) {
+    nilaiListEl.addEventListener('input', function (event) {
+      var input = event.target.closest('.nilai-input');
+      if (!input) return;
+      onNilaiChange(input.getAttribute('data-siswa'), input.value);
+    });
+  }
 
   window.addEventListener('beforeunload', function (e) {
     if (state.unsavedChanges) {
@@ -2049,12 +2158,25 @@
     }
   }
 
+  function updateRiwayatNilaiMeta(shown, total) {
+    var meta = $('#nilai-results-meta');
+    if (!meta) return;
+    if (!total) {
+      meta.classList.add('d-none');
+      meta.textContent = '';
+      return;
+    }
+    meta.classList.remove('d-none');
+    meta.textContent = 'Menampilkan ' + shown + ' dari ' + total + ' catatan nilai.';
+  }
+
   function renderRiwayatNilaiFiltered() {
     var tbody = $('#riwayat-nilai-tbody');
     if (!tbody) return;
 
     var data = state.gradeHistoryData || [];
     if (data.length === 0) {
+      updateRiwayatNilaiMeta(0, 0);
       showEmpty('riwayat-nilai-state', 'bi-journal-text', 'Belum ada riwayat nilai', 'Nilai yang Anda simpan akan muncul di sini.');
       showSection('riwayat-nilai-table-wrap', false);
       return;
@@ -2083,18 +2205,31 @@
     });
 
     if (filtered.length === 0) {
+      updateRiwayatNilaiMeta(0, data.length);
       showEmpty('riwayat-nilai-state', 'bi-funnel', 'Tidak ada data cocok', 'Tidak ditemukan riwayat nilai sesuai filter kelas atau kata kunci yang dipilih.');
       showSection('riwayat-nilai-table-wrap', false);
       return;
     }
 
     var html = filtered.map(function (n) {
-      return '<tr><td>' + formatDateWIB(n.createdAt || n.tanggal) + '</td><td>' + escapeHtml(n.Siswa ? n.Siswa.nama : '-') + '</td><td>' + escapeHtml(n.Kelas ? n.Kelas.nama : '-') + '</td><td>' + escapeHtml(n.mata_pelajaran || '-') + '</td><td>' + escapeHtml(n.keterangan || '-') + '</td><td class="text-end"><strong>' + escapeHtml(String(n.nilai)) + '</strong></td></tr>';
+      var tanggal = formatDatePartsWIB(n.createdAt || n.tanggal);
+      var nama = n.Siswa ? n.Siswa.nama : '-';
+      var initial = escapeHtml((nama || 'S').charAt(0).toUpperCase());
+      var score = (n.nilai === null || n.nilai === undefined || n.nilai === '') ? '-' : n.nilai;
+      return '<tr>' +
+        '<td><span class="nilai-history-date"><strong>' + escapeHtml(tanggal.date) + '</strong><span>' + escapeHtml(tanggal.time) + '</span></span></td>' +
+        '<td><span class="nilai-history-student"><span class="nilai-avatar nilai-avatar-sm" aria-hidden="true">' + initial + '</span><strong>' + escapeHtml(nama) + '</strong></span></td>' +
+        '<td><span class="nilai-tag">' + escapeHtml(n.Kelas ? n.Kelas.nama : '-') + '</span></td>' +
+        '<td>' + escapeHtml(n.mata_pelajaran || '-') + '</td>' +
+        '<td class="nilai-history-note">' + escapeHtml(n.keterangan || '-') + '</td>' +
+        '<td class="text-end"><span class="nilai-score-chip">' + escapeHtml(String(score)) + '</span></td>' +
+      '</tr>';
     }).join('');
 
     tbody.innerHTML = html;
     showSection('riwayat-nilai-state', false);
     showSection('riwayat-nilai-table-wrap', true);
+    updateRiwayatNilaiMeta(filtered.length, data.length);
   }
 
   async function loadRiwayatNilai() {
@@ -2168,7 +2303,7 @@
     });
 
     var prevMapel = mapelSelect.value;
-    mapelSelect.innerHTML = '<option value="">Semua Mata Pelajaran</option>';
+    mapelSelect.innerHTML = '<option value="">Semua Mapel</option>';
     Object.keys(mapelSet).sort().forEach(function (m) {
       var opt = document.createElement('option');
       opt.value = m;

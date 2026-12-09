@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" media="print" onload="this.media='all'">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript>
         <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet">
     </noscript>
-    <link href="css/style.css?v=2.8" rel="stylesheet">
+    <link href="css/style.css?v=3.1" rel="stylesheet">
     <script>
         (function () {
             try {
@@ -634,113 +634,145 @@
 
                 <!-- VIEW 3: INPUT & REKAP NILAI -->
                 <section id="view-nilai" class="guru-view d-none" aria-label="Input dan Rekap Nilai">
-                    <div class="panel-surface mb-4">
-                        <h2 class="panel-title mb-3">
-                            <i class="bi bi-journal-check text-primary" aria-hidden="true"></i>
-                            <span>Input Nilai Siswa</span>
-                        </h2>
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <label class="form-label" for="kelas-select-nilai">Pilih Kelas</label>
+                    <div class="panel-surface nilai-setup">
+                        <div class="nilai-setup-head">
+                            <span class="nilai-mark" aria-hidden="true">
+                                <i class="bi bi-journal-check"></i>
+                            </span>
+                            <div>
+                                <h2 class="nilai-setup-title">Input Nilai Siswa</h2>
+                                <p class="nilai-setup-text">Pilih kelas, isi nilai setiap siswa, lalu simpan. Nilai kosong tidak dicatat sebagai 0.</p>
+                            </div>
+                        </div>
+                        <div class="nilai-setup-grid">
+                            <div class="nilai-field">
+                                <label class="form-label" for="kelas-select-nilai">Kelas</label>
                                 <select class="form-select" id="kelas-select-nilai">
                                     <option value="">-- Pilih Kelas --</option>
                                 </select>
+                                <p class="nilai-field-help">Daftar siswa dimuat setelah kelas dipilih.</p>
                             </div>
-                            <div class="col-md-4">
+                            <div class="nilai-field">
                                 <label class="form-label" for="nilai-mapel">Mata Pelajaran</label>
-                                <input type="text" class="form-control" id="nilai-mapel" placeholder="Mata Pelajaran">
+                                <input type="text" class="form-control" id="nilai-mapel" placeholder="Contoh: Pemrograman Dasar" autocomplete="off">
+                                <p class="nilai-field-help">Terisi otomatis dari kelas, boleh diubah.</p>
                             </div>
-                            <div class="col-md-4">
+                            <div class="nilai-field">
                                 <label class="form-label" for="nilai-keterangan">Keterangan Penilaian</label>
-                                <input type="text" class="form-control" id="nilai-keterangan" placeholder="Contoh: Ulangan Harian 1, Tugas 2">
+                                <input type="text" class="form-control" id="nilai-keterangan" placeholder="Contoh: Ulangan Harian 1" autocomplete="off">
+                                <p class="nilai-field-help">Tulis jenis tugas atau ulangan.</p>
                             </div>
                         </div>
                     </div>
 
-                    <div id="nilai-section" class="panel-surface mb-4 d-none">
-                        <div class="panel-head">
+                    <div id="nilai-section" class="panel-surface nilai-sheet d-none">
+                        <div class="panel-head nilai-sheet-head">
                             <div>
                                 <h3 class="panel-title">Daftar Nilai Kelas</h3>
-                                <p class="panel-subtitle" id="nilai-fill-summary">Siswa dengan kolom nilai kosong tidak akan disimpan sebagai 0.</p>
+                                <p class="panel-subtitle" id="nilai-fill-summary">Nilai kosong tidak disimpan sebagai 0.</p>
+                            </div>
+                            <div class="nilai-sheet-stats" aria-label="Ringkasan pengisian nilai">
+                                <div class="nilai-stat">
+                                    <strong id="nilai-stat-filled">0</strong>
+                                    <span>Terisi</span>
+                                </div>
+                                <div class="nilai-stat">
+                                    <strong id="nilai-stat-total">0</strong>
+                                    <span>Siswa</span>
+                                </div>
+                                <div class="nilai-stat">
+                                    <strong id="nilai-stat-average">-</strong>
+                                    <span>Rata-rata</span>
+                                </div>
                             </div>
                         </div>
                         <div id="nilai-students-state" class="d-none"></div>
-                        <div class="table-responsive" id="nilai-table-wrap">
-                            <table class="table-custom">
+                        <div class="table-responsive nilai-table-wrap" id="nilai-table-wrap">
+                            <table class="table-custom nilai-table">
                                 <thead>
                                     <tr>
-                                        <th>Nama Siswa</th>
-                                        <th>NIS</th>
-                                        <th style="width: 150px;">Nilai (0-100)</th>
+                                        <th scope="col">Siswa</th>
+                                        <th scope="col" class="nilai-col-score">Nilai <span class="nilai-col-hint">0-100</span></th>
                                     </tr>
                                 </thead>
                                 <tbody id="siswa-list-nilai"></tbody>
                             </table>
                         </div>
-                        <button type="button" class="btn btn-primary w-100 py-3 mt-3" id="btn-submit-nilai">
-                            <i class="bi bi-cloud-upload" aria-hidden="true"></i>
-                            <span>Simpan Nilai Siswa</span>
-                        </button>
+                        <div class="nilai-sheet-footer">
+                            <p class="nilai-sheet-hint" id="nilai-sheet-hint">Pilih kelas untuk mulai mengisi nilai.</p>
+                            <button type="button" class="btn btn-primary" id="btn-submit-nilai">
+                                <i class="bi bi-cloud-upload" aria-hidden="true"></i>
+                                <span>Simpan Nilai</span>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="panel-surface mb-4">
-                        <div class="panel-head">
+                    <div class="panel-surface nilai-history">
+                        <div class="panel-head nilai-history-head">
                             <div>
-                                <h2 class="panel-title">Riwayat Nilai Terbaru</h2>
-                                <p class="panel-subtitle">Catatan nilai yang sudah Anda simpan di sistem.</p>
+                                <h2 class="panel-title">Riwayat Nilai</h2>
+                                <p class="panel-subtitle">Nilai yang sudah Anda simpan, terbaru di atas.</p>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <label for="filter-riwayat-nilai-search" class="visually-hidden">Cari siswa atau mapel</label>
-                                <input type="search" id="filter-riwayat-nilai-search" class="form-control form-control-sm" style="min-width: 170px;" placeholder="Cari siswa / mapel...">
+                            <div class="d-flex flex-wrap align-items-center gap-2 nilai-toolbar">
+                                <label for="filter-riwayat-nilai-search" class="visually-hidden">Cari siswa, kelas, atau mata pelajaran</label>
+                                <input type="search" id="filter-riwayat-nilai-search" class="form-control form-control-sm nilai-filter-search" placeholder="Cari siswa, kelas, mapel">
                                 <label for="filter-riwayat-nilai-kelas" class="visually-hidden">Filter kelas riwayat nilai</label>
-                                <select id="filter-riwayat-nilai-kelas" class="form-select form-select-sm" style="min-width: 150px;">
+                                <select id="filter-riwayat-nilai-kelas" class="form-select form-select-sm nilai-filter-kelas">
                                     <option value="">Semua Kelas</option>
                                 </select>
-                                <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-nilai" aria-label="Muat ulang riwayat nilai">
+                                <button type="button" class="btn btn-outline btn-sm nilai-refresh-btn" id="btn-refresh-nilai" aria-label="Muat ulang riwayat nilai">
                                     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </div>
-                        <div id="riwayat-nilai-state" class="d-none"></div>
-                        <div class="table-responsive" id="riwayat-nilai-table-wrap">
-                            <table class="table-custom">
-                                <thead>
-                                    <tr>
-                                        <th>Tanggal</th>
-                                        <th>Siswa</th>
-                                        <th>Kelas</th>
-                                        <th>Mata Pelajaran</th>
-                                        <th>Keterangan</th>
-                                        <th class="text-end">Nilai</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="riwayat-nilai-tbody"></tbody>
-                            </table>
+                        <div class="nilai-history-body">
+                            <p class="nilai-results-meta d-none" id="nilai-results-meta" aria-live="polite"></p>
+                            <div id="riwayat-nilai-state" class="d-none"></div>
+                            <div class="table-responsive" id="riwayat-nilai-table-wrap">
+                                <table class="table-custom nilai-history-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Tanggal</th>
+                                            <th scope="col">Siswa</th>
+                                            <th scope="col">Kelas</th>
+                                            <th scope="col">Mata Pelajaran</th>
+                                            <th scope="col">Keterangan</th>
+                                            <th scope="col" class="text-end">Nilai</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="riwayat-nilai-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="panel-surface">
-                        <h2 class="panel-title mb-3">
-                            <i class="bi bi-file-earmark-excel text-success" aria-hidden="true"></i>
-                            <span>Export Rekap Nilai Bulanan</span>
-                        </h2>
-                        <div class="row g-2 align-items-end export-row">
-                            <div class="col-md-3">
-                                <label class="form-label small" for="export-kelas">Kelas</label>
-                                <select id="export-kelas" class="form-select form-select-sm"></select>
+                    <div class="panel-surface nilai-export">
+                        <div class="nilai-export-intro">
+                            <span class="nilai-mark nilai-mark-success" aria-hidden="true">
+                                <i class="bi bi-file-earmark-excel"></i>
+                            </span>
+                            <div>
+                                <h2 class="panel-title">Rekap Nilai Bulanan</h2>
+                                <p class="panel-subtitle">Unduh nilai satu kelas dalam format Excel untuk bulan yang dipilih.</p>
                             </div>
-                            <div class="col-md-3">
-                                <label class="form-label small" for="export-bulan">Bulan</label>
-                                <input type="month" id="export-bulan" class="form-control form-control-sm">
+                        </div>
+                        <div class="nilai-export-form export-row">
+                            <div class="nilai-export-field">
+                                <label class="form-label" for="export-kelas">Kelas</label>
+                                <select id="export-kelas" class="form-select"></select>
                             </div>
-                            <div class="col-md-4">
-                                <label class="form-label small" for="export-mapel">Mata Pelajaran</label>
-                                <select id="export-mapel" class="form-select form-select-sm"></select>
+                            <div class="nilai-export-field">
+                                <label class="form-label" for="export-bulan">Bulan</label>
+                                <input type="month" id="export-bulan" class="form-control">
                             </div>
-                            <div class="col-md-2">
-                                <button type="button" class="btn btn-success w-100" id="btn-export-nilai">
+                            <div class="nilai-export-field">
+                                <label class="form-label" for="export-mapel">Mata Pelajaran</label>
+                                <select id="export-mapel" class="form-select"></select>
+                            </div>
+                            <div class="nilai-export-action">
+                                <button type="button" class="btn btn-success" id="btn-export-nilai">
                                     <i class="bi bi-download" aria-hidden="true"></i>
-                                    <span>Unduh</span>
+                                    <span>Unduh Excel</span>
                                 </button>
                             </div>
                         </div>
@@ -1198,7 +1230,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
     <script src="js/auth-utils.js?v=2.8" defer></script>
-    <script src="js/guru-workspace.js?v=2.9" defer></script>
+    <script src="js/guru-workspace.js?v=3.0" defer></script>
     
     <script>
         // ========================================
