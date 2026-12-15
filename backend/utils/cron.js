@@ -2,10 +2,7 @@ const cron = require('node-cron');
 const { Op } = require('sequelize');
 const { Absensi, Siswa, Jurnal } = require('../models');
 const { sendWhatsAppMessage } = require('./whatsapp');
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'dummy_key');
-const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite" });
+const { generateGeminiText } = require('./aiClient');
 
 // Jalankan setiap hari jam 14:00 (0 14 * * *)
 cron.schedule('0 14 * * *', async () => {
@@ -113,8 +110,8 @@ Instruksi Khusus (SANGAT PENTING):
 2. Buatlah laporan singkat (maks 2-3 paragraf) berdasarkan list absen di atas. Gunakan bahasa yang natural, berempati namun informatif.
 3. Jangan gunakan markdown yang aneh-aneh (hindari bintang * di awal list).`;
                 
-                const result = await model.generateContent(prompt);
-                pesan = result.response.text().trim();
+                const { text } = await generateGeminiText(prompt, { timeoutMs: 12000, tag: 'Cron WA' });
+                pesan = text.trim();
             } catch (err) {
                 // Fallback
                 pesan = `Selamat siang Bapak/Ibu, berikut adalah rekap absensi harian ananda *${data.siswa.nama}* pada hari ini (${tanggalStr}):\n\n${listMasalah}\n\nMohon perhatian dan konfirmasinya ke pihak sekolah jika terdapat kekeliruan. Terima kasih.`;

@@ -2,7 +2,7 @@
 
 **Sistem Administrasi Digital, Kehadiran Siswa, Informasi Nilai, Agenda Guru, dan Kecerdasan Buatan (AI Pedagogik & BK) untuk SMK/SMA**
 
-[Fitur Unggulan](#-fitur-unggulan) • [Kecerdasan Buatan (AI)](#-fitur-kecerdasan-buatan-ai) • [Tech Stack](#️-tech-stack) • [Database Schema](#-database-schema) • [Instalasi](#-instalasi) • [Pengujian](#-pengujian-otomatis-test-suite) • [Akun Default](#-akun-default)
+[Fitur Unggulan](#-fitur-unggulan) • [Kecerdasan Buatan (AI)](#-fitur-kecerdasan-buatan-ai) • [Arsitektur & Diagram](#️-arsitektur--diagram-alur) • [Tech Stack](#️-tech-stack) • [Database Schema](#-database-schema) • [Instalasi](#-instalasi) • [Pengujian](#-pengujian-otomatis-test-suite) • [Akun Default](#-akun-default)
 
 ---
 
@@ -20,6 +20,8 @@
 * **Export Excel Professional** - Laporan nilai dengan styling ExcelJS (borders, bold headers, alternating rows)
 * **Mobile Bottom Navigation** - Quick access 4 view utama di mobile
 * **Native Camera Integration** - Foto kegiatan KBM langsung dari device camera
+* **Chatbot Portal Orang Tua** - Mode publik terbatas: kehadiran saja setelah siswa ditemukan
+* **AI Reliability** - Cron & trigger WA admin memakai fallback chain, timeout, dan cooldown model
 
 ---
 
@@ -60,7 +62,8 @@
 #### **🆕 Chatbot Asisten Akademik**
 * **Fixed Widget Responsif**: Posisi bottom-right desktop, above bottom nav di mobile (tidak tertutup navigasi).
 * **Natural Language Query**: Tanya jawab tentang data siswa, kehadiran, jurnal kelas, dan nilai menggunakan bahasa natural.
-* **Bearer Token Authentication**: Terintegrasi penuh dengan sistem autentikasi JWT.
+* **Bearer Token Authentication**: Terintegrasi penuh dengan sistem autentikasi JWT untuk guru/admin.
+* **Mode Publik Terbatas (Portal Orang Tua)**: Tanpa token, chatbot hanya menjawab kehadiran untuk siswa yang sedang dicari; nilai dan catatan guru ditolak.
 * **Chat Bubbles dengan Formatting**: Message bubbles user/AI dengan HTML formatting untuk emphasis.
 * **Loading State & Error Handling**: Indikator loading saat request API dan fallback message jika error.
 
@@ -74,6 +77,7 @@
 ### 👨‍👩‍👦 Portal Publik & Orang Tua
 * **Cek Kehadiran Mandiri**: Pencarian riwayat kehadiran siswa berdasarkan NIS atau Nama.
 * **Dashboard Orang Tua**: Tampilan riwayat kehadiran harian siswa, mata pelajaran yang dipelajari, status kehadiran, dan foto kegiatan KBM.
+* **Chatbot Publik Terbatas**: Setelah siswa ditemukan, orang tua dapat menanyakan kehadiran, izin, sakit, alpa, dan keterlambatan tanpa login. Nilai dan catatan guru tidak dibuka di mode publik.
 * **Pemberitahuan WhatsApp Otomatis**: Menerima laporan rekap ketidakhadiran harian personal dari sekolah.
 
 ---
@@ -141,12 +145,12 @@ Modul evaluasi pedagogik jurnal KBM berbasis arsitektur **3 Lapis**:
   * Berbasis bukti tekstual langsung dari catatan guru.
   * Pelabelan ketidakpastian wajib (`perlu_validasi`).
   * Anonimisasi nama siswa secara otomatis.
-* **Gemini Model Fallback Chain**: `gemini-3.5-flash-lite` → `gemini-flash-lite-latest` → `gemini-3.5-flash` → `gemini-1.5-flash`
+* **Gemini Model Fallback Chain**: `GEMINI_MODEL` (jika diisi) → `gemini-flash-lite-latest` → `gemini-2.5-flash-lite` → `gemini-2.5-flash` → `gemini-1.5-flash` (model yang gagal masuk cooldown 3–15 menit)
 * **Generator Fallback Deterministik**: Jika kuota API Gemini habis atau offline, sistem tetap 100% fungsional menghasilkan struktur JSON analisis yang valid berbasis rule-based.
 * **Cache Mechanism**: Analisis disimpan di kolom `Jurnal.ai_analisis` (JSON field) untuk efisiensi token usage.
 
 ### 2. 🛡️ Deteksi Pola Ketidakhadiran Siswa (AI BK & Wali Kelas)
-> **Catatan**: Fitur ini memiliki UI lengkap di panel guru, namun backend endpoint (`/api/guru/kelas/:kelasId/analisis`) masih dalam pengembangan.
+> **Catatan**: Tersedia di panel guru (`POST /api/guru/kelas/:kelasId/analisis`) dan panel rekap admin (`GET /api/rekap/pola-absen/analisis-kelas/:kelasId`).
 
 * **Analisis Riwayat Multi-Minggu**: Mengekstrak tren kehadiran mingguan, distribusi hari, dan mata pelajaran tertentu.
 * **Deteksi Pola Perilaku**:
@@ -158,13 +162,318 @@ Modul evaluasi pedagogik jurnal KBM berbasis arsitektur **3 Lapis**:
 
 ### 3. 💬 Chatbot Asisten AI Akademik
 * Widget chatbot interaktif di dashboard guru untuk menjawab pertanyaan seputar kehadiran, keaktifan, materi, dan nilai siswa.
-* Natural language query dengan bearer token authentication.
+* Natural language query dengan bearer token authentication untuk guru/admin.
+* **Mode publik terbatas** di portal orang tua: tanpa token, wajib menyertakan `siswa_id` dari hasil pencarian dan hanya menjawab kehadiran/kedisiplinan; nilai dan catatan guru ditolak.
 * Dilengkapi *guardrails* akademik ketat yang menolak pertanyaan di luar topik sekolah (hiburan, resep, politik, dll.) dengan santun.
 * Responsive positioning (bottom-right desktop, above bottom nav mobile).
 
 ### 4. 📲 Notifikasi WhatsApp Otomatis
 * **Rekap Harian Jam 14:00 WIB**: Menggunakan Node-Cron untuk otomatis merangkum ketidakhadiran siswa dan mengirimkan pesan santun ke nomor WhatsApp orang tua.
 * **Warning 75% Kehadiran**: Peringatan dini bulanan untuk siswa yang tingkat kehadirannya di bawah ambang batas kelulusan.
+
+---
+
+## 🗺️ Arsitektur & Diagram Alur
+
+Diagram di bawah merangkum alur berdasarkan kode aktual (`backend/app.js`, `backend/server.js`,
+`backend/routes/*`, `backend/utils/*`, `backend/models/*`, `backend/socket/*`, dan `frontend/public/*`).
+Versi lengkap beserta ERD dan catatan implementasi tersedia di [`docs/DIAGRAM-ALUR.md`](docs/DIAGRAM-ALUR.md).
+
+### 1. Alur Keseluruhan Aplikasi
+
+```mermaid
+flowchart TB
+    subgraph CLIENT["Browser"]
+        LOGIN["login.html"]
+        ADMINP["admin.html"]
+        MASTER["admin-master-data.html"]
+        REKAP["admin-rekap.html"]
+        WAPAGE["admin-whatsapp.html"]
+        GURUP["guru.html + guru-workspace.js"]
+        ORTUP["ortu.html (publik)"]
+    end
+
+    subgraph API["Express API"]
+        AUTH["/api/auth"]
+        GURU["/api/guru"]
+        ADMIN["/api/admin"]
+        MD["/api/master-data"]
+        IMP["/api/import"]
+        RK["/api/rekap"]
+        PUB["/api/public"]
+        ORTU["/api/ortu"]
+        BOT["/api/chatbot"]
+    end
+
+    subgraph CORE["Layanan Inti"]
+        JWT["JWT 24 jam + role"]
+        SEQ["Sequelize ORM"]
+        SIO["Socket.io"]
+        WA["WhatsApp Gateway + antrean"]
+        CRON["node-cron 14:00"]
+        AI["aiClient.generateGeminiText<br/>fallback model + timeout + cache"]
+        JIM["JIM v1.0"]
+        PAT["Attendance Pattern AI"]
+        CTX["Academic Context"]
+    end
+
+    DB[("MySQL")]
+    GEM["Google Gemini API"]
+    WAME["WhatsApp Web"]
+
+    LOGIN -->|"POST /api/auth/login/guru"| AUTH
+    AUTH --> JWT
+    JWT -->|"role = admin"| ADMINP
+    JWT -->|"role = guru"| GURUP
+    ORTUP -->|"pencarian siswa"| PUB
+    ORTUP -->|"chatbot publik terbatas"| BOT
+    ADMINP --> ADMIN
+    ADMINP --> MD
+    ADMINP --> IMP
+    ADMINP --> RK
+    ADMINP --> WAPAGE
+    GURUP --> GURU
+    GURUP --> BOT
+    ADMINP --> BOT
+    GURUP -.->|"join-role guru"| SIO
+    ADMINP -.->|"join-role admin"| SIO
+
+    AUTH --> SEQ
+    GURU --> SEQ
+    ADMIN --> SEQ
+    MD --> SEQ
+    IMP --> SEQ
+    RK --> SEQ
+    PUB --> SEQ
+    ORTU --> SEQ
+    BOT --> SEQ
+    SEQ --> DB
+
+    GURU --> JIM
+    ADMIN --> JIM
+    GURU --> PAT
+    RK --> PAT
+    BOT --> CTX
+    JIM --> AI
+    PAT --> AI
+    CTX --> AI
+    CRON --> PAT
+    CRON --> AI
+    AI --> GEM
+
+    GURU -->|"emit new-absen"| SIO
+    SIO -->|"notifikasi realtime"| ADMINP
+    GURU --> WA
+    RK --> WA
+    ADMIN --> WA
+    CRON --> WA
+    WA --> WAME
+    WA --> DB
+```
+
+### 2. Alur per Peran
+
+| Peran | Halaman | Alur utama |
+| :--- | :--- | :--- |
+| **Admin** | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html` | Login → monitoring realtime (Socket.io) → CRUD master data / import Excel → rekap harian & bulanan → insight JIM kurikulum → kelola gateway WhatsApp |
+| **Guru** | `guru.html` + `guru-workspace.js` | Login → workspace (jadwal, progres, reminder) → absensi + jurnal (+ foto kamera) → preview & analisis JIM → input/rekap/export nilai → analisis siswa berisiko + kirim WA |
+| **Orang tua / publik** | `ortu.html` | Cari siswa via NIS/nama → lihat statistik & riwayat kehadiran bulan ini → chatbot publik terbatas (kehadiran saja) |
+| **Sistem** | `cron.js`, `whatsapp.js` | Setiap 14:00 rekap ketidakhadiran + deteksi pola → antrean WhatsApp → log pengiriman |
+
+### 3. Peta Modul AI
+
+```mermaid
+flowchart LR
+    subgraph INPUT["Sumber Data"]
+        J["Jurnal KBM<br/>materi + catatan + absensi"]
+        A["Riwayat absensi<br/>4–12 minggu"]
+        Q["Pertanyaan pengguna"]
+        N["Absensi harian<br/>untuk WA"]
+    end
+
+    subgraph ENGINE["Mesin AI ADINDA"]
+        JIM["JIM v1.0<br/>adaptive prompting"]
+        PAT["Attendance Pattern<br/>heuristik + Gemini"]
+        CTX["Academic Context<br/>resolver siswa + konteks"]
+        WAG["WA Message Writer<br/>prompt + fallback template"]
+        CLI["aiClient<br/>generateGeminiText"]
+    end
+
+    subgraph OUT["Output"]
+        O1["Analisis pedagogik JSON<br/>+ saran suasana kelas"]
+        O2["Tingkat risiko, pola,<br/>rekomendasi BK dan wali kelas"]
+        O3["Jawaban natural<br/>akademik"]
+        O4["Pesan WhatsApp<br/>untuk orang tua"]
+    end
+
+    GEM["Google Gemini API<br/>model fallback chain"]
+    FB["Fallback deterministik<br/>berbasis aturan"]
+
+    J --> JIM --> O1
+    A --> PAT --> O2
+    Q --> CTX --> O3
+    N --> WAG --> O4
+    JIM --> CLI
+    PAT --> CLI
+    CTX --> CLI
+    WAG --> CLI
+    CLI --> GEM
+    CLI -.->|"gagal / kuota habis"| FB
+    FB --> O1
+    FB --> O2
+    FB --> O3
+    FB --> O4
+```
+
+### 4. Alur AI — ADINDA JIM v1.0 (Analisis Jurnal)
+
+```mermaid
+flowchart TD
+    A["Guru mengisi materi + catatan kondisi kelas"] --> B{"Endpoint"}
+    B -->|"POST /jurnal/preview-analisis"| C["evaluateJournalRichness"]
+    B -->|"GET/POST /jurnal/:id/analisis"| D["Muat jurnal + absensi + nama siswa"]
+
+    C --> C1["Lapis 1 — Skor kekayaan 1–10<br/>A. panjang catatan 0–4<br/>B. kata kunci kondisi 0–3<br/>C. tindak lanjut 0–2<br/>D. respons siswa 0–1"]
+    C1 --> C2["Level: rendah / sedang / tinggi"]
+    C2 --> C3["Tips instan dikirim ke UI<br/>(tanpa memanggil Gemini)"]
+
+    D --> E["Lapis 1 — evaluateJournalRichness"]
+    E --> F["Lapis 2 — pilih mode adaptif"]
+    F --> F1["Skor 1–3 → Mode A<br/>Pemandu Refleksi"]
+    F --> F2["Skor 4–6 → Mode B<br/>Analisis Terbatas"]
+    F --> F3["Skor 7–10 → Mode C<br/>Analisis Substantif"]
+
+    F1 --> G["Anonimisasi nama siswa"]
+    F2 --> G
+    F3 --> G
+
+    G --> H{"Cache memori<br/>10 menit?"}
+    H -->|"ya"| I["Kembalikan hasil cache"]
+    H -->|"tidak"| J["Susun user prompt + SYSTEM_PROMPT_JIM"]
+    J --> K["generateGeminiText<br/>timeout 10 s, temperature 0.25<br/>fallback chain + cooldown model"]
+    K --> L{"JSON valid?"}
+    L -->|"ya"| M["extractAndValidateJson<br/>+ ensureModeASuggestions"]
+    L -->|"tidak / error / kuota habis"| N["generateFallbackAnalysis<br/>deterministik berbasis aturan"]
+    M --> O["Simpan ke jurnal.ai_analisis<br/>+ cache memori"]
+    N --> O
+    O --> P["Modal Cermin Reflektif di UI guru/admin"]
+```
+
+### 5. Alur AI — Deteksi Pola Ketidakhadiran
+
+```mermaid
+flowchart TD
+    A["GET /api/guru/kelas/:id/analisis<br/>atau /api/rekap/pola-absen/analisis-kelas/:id"] --> B{"Cache kelas<br/>2 menit?"}
+    B -->|"ya"| B1["Kembalikan hasil cache"]
+    B -->|"tidak"| C["Ambil kelas + siswa aktif"]
+    C --> D["1 batch query absensi<br/>N minggu (1–12, default 4)"]
+    D --> E["calculateAttendanceStatistics per siswa"]
+    E --> E1["Distribusi per hari"]
+    E --> E2["Tren mingguan + persentase"]
+    E --> E3["Distribusi per mapel"]
+    E --> E4["Streak alpa maksimum / terakhir"]
+
+    E1 --> F["detectHeuristicPatterns"]
+    E2 --> F
+    E3 --> F
+    E4 --> F
+
+    F --> F1["Senin Syndrome"]
+    F --> F2["Gradual Decline"]
+    F --> F3["Alpa ≥ 3 kali berturut"]
+    F --> F4["Menghindari mapel tertentu"]
+    F --> F5["Kehadiran di bawah 75%"]
+    F1 --> G["Risk score 0–100 + level"]
+    F2 --> G
+    F3 --> G
+    F4 --> G
+    F5 --> G
+
+    G --> H{"Level TINGGI / SEDANG?"}
+    H -->|"tidak"| I["generateHeuristicAnalysisResponse"]
+    H -->|"ya"| J["Kandidat Gemini<br/>maks 6 (atau semua jika ai=full)<br/>concurrency 3"]
+    J --> K["analyzeAttendanceWithGemini<br/>prompt JSON ketat"]
+    K --> L{"JSON valid?"}
+    L -->|"ya"| M["Hasil Gemini"]
+    L -->|"tidak"| I
+    M --> N["Gabungkan hasil semua siswa"]
+    I --> N
+    N --> O["Urutkan: TINGGI → SEDANG → RENDAH → AMAN"]
+    O --> P["Ringkasan kelas + daftar siswa<br/>+ rekomendasi BK dan wali kelas<br/>+ draft pesan ortu"]
+    P --> Q["UI panel guru / admin rekap"]
+    P --> R["POST kirim-wa / kirim-wa-massal"]
+```
+
+### 6. Alur AI — Chatbot Asisten Akademik
+
+```mermaid
+flowchart TD
+    A["POST /api/chatbot/ask"] --> B["optionalAuth<br/>token valid? "]
+    B -->|"tidak ada token"| PUB["Mode publik terbatas<br/>wajib siswa_id dari pencarian"]
+    PUB --> PUB1["Tolak pertanyaan nilai / catatan guru"]
+    PUB1 --> PUB2["Ambil absensi 30 hari<br/>hitung hadir/izin/sakit/alpa/terlambat"]
+    PUB2 --> PUB3["Gemini dengan PUBLIC_SYSTEM_PROMPT"]
+    PUB3 --> PUB4["Fallback deterministik kehadiran"]
+    PUB4 --> OUT["Kirim respons"]
+
+    B -->|"token valid"| C["Validasi pesan"]
+    C --> D{"Pertanyaan non-akademik?"}
+    D -->|"ya"| D1["Tolak dengan kalimat baku"]
+    D -->|"tidak"| E{"Sapaan murni?"}
+    E -->|"ya"| E1["Sapaan + menu opsi<br/>sesuai peran"]
+    E -->|"tidak"| F["Resolusi siswa dari pesan / siswa_id"]
+
+    F --> G{"Siswa ditemukan?"}
+    G -->|"ambigu / saran"| G1["Tampilkan kandidat nama"]
+    G -->|"tidak ada akses"| G2["Tolak + tawarkan siswa lain"]
+    G -->|"tidak ditemukan"| G3["Minta nama siswa"]
+    G -->|"ya"| H["Verifikasi akses per peran<br/>admin / guru / ortu"]
+
+    H --> I{"Query spesifik?"}
+    I -->|"tidak, hanya nama"| I1["Tampilkan menu data siswa"]
+    I -->|"ya"| J{"Cache respons 45 detik?"}
+    J -->|"ya"| J1["Kembalikan cache"]
+    J -->|"tidak"| K["Ambil aktivitas 7 hari + nilai<br/>(cache 30 detik)"]
+    K --> L["buildAcademicContext"]
+    L --> M["ACADEMIC_SYSTEM_PROMPT + konteks + pertanyaan"]
+    M --> N["generateGeminiText<br/>timeout 6 s, temperature 0.3, maks 700 token"]
+    N --> O{"Berhasil?"}
+    O -->|"ya"| P["Jawaban Gemini"]
+    O -->|"tidak"| Q["buildDeterministicAcademicReply<br/>ringkasan dari data DB"]
+    P --> OUT
+    Q --> OUT
+```
+
+### 7. Alur Notifikasi WhatsApp
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CRON as node-cron / Admin
+    participant DB as MySQL
+    participant PAT as Attendance Pattern AI
+    participant AI as Gemini
+    participant Q as Antrean pesan
+    participant WA as WhatsApp Web
+    participant LOG as log_notifikasi
+
+    CRON->>DB: Ambil absensi hari ini (status bukan hadir)
+    DB-->>CRON: Siswa + mapel + no_hp_ortu
+    loop Setiap siswa
+        CRON->>PAT: getStudentAttendanceData(4 minggu)
+        PAT-->>CRON: Statistik + pola heuristik
+        CRON->>AI: Prompt rekap + info pola
+        alt Gemini berhasil
+            AI-->>CRON: Pesan natural
+        else Gagal / tanpa API key
+            CRON->>CRON: Template fallback
+        end
+        CRON->>Q: sendWhatsAppMessage
+        Q->>LOG: status pending
+        Q->>WA: Kirim pesan
+        WA-->>LOG: sent / delivered / read
+    end
+```
 
 ---
 
@@ -177,7 +486,7 @@ Modul evaluasi pedagogik jurnal KBM berbasis arsitektur **3 Lapis**:
 | **Database** | MySQL / MariaDB | Relational Database Management System |
 | **ORM** | Sequelize (v6) | Pemodelan data relasional dan query builder |
 | **Realtime** | Socket.io (v4) | Notifikasi keterlambatan dan absensi real-time |
-| **Kecerdasan Buatan** | Google Gemini AI | `@google/generative-ai` (Gemini 3.5 Flash Lite / Pro) |
+| **Kecerdasan Buatan** | Google Gemini AI | `@google/generative-ai` (Gemini 2.5 Flash / Flash Lite, fallback chain) |
 | **WhatsApp Gateway**| WhatsApp-Web.js | Puppeteer headless/headed WhatsApp automation |
 | **Penjadwal** | Node-Cron | Eksekusi background job harian otomatis |
 | **Spreadsheet** | ExcelJS | Pembangkit laporan Excel berformat kompleks |
@@ -252,15 +561,46 @@ Struktur relasi tabel utama dalam ADINDA:
 | `/jurnal/preview-analisis` | POST | ✓ | 🆕 Preview kekayaan jurnal real-time (scoring 1-10 + tips) |
 | `/jurnal/:id/analisis` | GET | ✓ | 🆕 Ambil analisis AI jurnal (JIM v1.0, cached/generate) |
 | `/jurnal/:id/analisis` | POST | ✓ | 🆕 Analisis ulang jurnal (force regenerate) |
+| `/kelas/:kelasId/analisis` | GET | ✓ | 🆕 Analisis pola ketidakhadiran siswa (AI BK/wali kelas) |
+| `/whatsapp/status` | GET | ✓ | Status koneksi WhatsApp gateway |
+| `/pola-absen/kirim-wa` | POST | ✓ | Kirim WA peringatan pola untuk satu siswa |
+| `/kelas/:kelasId/kirim-wa-massal` | POST | ✓ | Kirim WA massal untuk siswa berisiko di kelas |
+
+### Rekap & Pola Absensi (`/api/rekap`)
+
+| Endpoint | Method | Auth | Fungsi |
+|----------|--------|------|--------|
+| `/harian` | GET | ✓ | Rekap kehadiran harian |
+| `/bulanan` | GET | ✓ | Rekap kehadiran bulanan |
+| `/per-kelas/:kelas_id` | GET | ✓ | Rekap detail semua siswa dalam satu kelas |
+| `/export/excel` | GET | ✓ | Export rekap harian ke Excel |
+| `/export/bulanan/excel` | GET | ✓ | Export rekap bulanan ke Excel |
+| `/menyeluruh` | GET | ✓ | Rekap menyeluruh seluruh kelas |
+| `/filter-options` | GET | ✓ | Opsi filter kelas/jurusan |
+| `/pola-absen/analisis-siswa/:siswa_id` | GET | ✓ | Analisis pola ketidakhadiran per siswa |
+| `/pola-absen/analisis-kelas/:kelas_id` | GET | ✓ | Analisis pola ketidakhadiran per kelas |
+| `/pola-absen/kirim-wa` | POST | ✓ | Kirim WA peringatan pola |
+| `/peringatan-dini/bulanan` | POST | ✓ | Peringatan dini kehadiran < 75% |
 
 ### Portal Admin (`/api/admin`)
 Endpoints untuk CRUD data master, monitoring real-time, WhatsApp gateway, dan insight kurikulum.
 
 ### Portal Orang Tua (`/api/ortu`)
-Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa berdasarkan NIS.
+Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa. Memerlukan token dengan role `ortu` (atau `orang_tua`); portal publik saat ini memakai `/api/public/search/:query`.
+
+| Endpoint | Method | Auth | Fungsi |
+|----------|--------|------|--------|
+| `/anak` | GET | ✓ | Daftar anak yang diasuh |
+| `/anak/:siswaId/riwayat` | GET | ✓ | Riwayat absensi anak (opsional filter tanggal) |
+| `/anak/:siswaId/statistik` | GET | ✓ | Statistik kehadiran anak per bulan |
+
+### Portal Publik (`/api/public`)
+| Endpoint | Method | Auth | Fungsi |
+|----------|--------|------|--------|
+| `/search/:query` | GET | – | Cari siswa berdasarkan nama/NIS + statistik kehadiran bulan ini |
 
 ### Chatbot (`/api/chatbot`)
-* `POST /ask` - Natural language query untuk data akademik dengan bearer token auth
+* `POST /ask` — Natural language query. Dengan bearer token: akses data akademik sesuai role. Tanpa token: mode publik terbatas, wajib menyertakan `siswa_id`, dan hanya menjawab informasi kehadiran (nilai & catatan guru tidak dibuka).
 
 ---
 
@@ -304,7 +644,7 @@ JWT_SECRET=<jwt_secret_anda>
 
 # Google Gemini AI
 GEMINI_API_KEY=<gemini_api_key_anda>
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 ### 4. Setup Database & Migrasi

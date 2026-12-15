@@ -216,6 +216,7 @@
     <script src="js/auth-utils.js"></script>
     <script>
         let searchTimeout;
+        let currentStudent = null;
         document.getElementById('searchInput').addEventListener('input', e => {
             const query = e.target.value.trim();
             clearTimeout(searchTimeout);
@@ -237,6 +238,7 @@
         }
 
         function displayData(data) {
+            currentStudent = { id: data.id, nama: data.nama };
             document.getElementById('studentName').textContent = data.nama;
             document.getElementById('studentNis').textContent = data.nis;
             document.getElementById('studentKelas').textContent = data.kelas;
@@ -275,7 +277,10 @@
             document.getElementById('studentData').classList.toggle('d-none', state !== 'data');
         }
 
-        function resetUI() { toggleStates('empty'); }
+        function resetUI() {
+            currentStudent = null;
+            toggleStates('empty');
+        }
 
         // ========================================
         // CHATBOT WIDGET
@@ -341,8 +346,8 @@
             if (!text) return;
 
             const activeToken = AuthUtils.getValidToken();
-            if (!activeToken) {
-                addChatMessage('Silakan login terlebih dahulu untuk menggunakan Asisten AI.', 'ai');
+            if (!activeToken && !currentStudent) {
+                addChatMessage('Silakan cari data siswa terlebih dahulu pada kolom pencarian, lalu tanyakan kehadirannya kepada saya.', 'ai');
                 return;
             }
 
@@ -358,13 +363,12 @@
             document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
 
             try {
-                const body = { message: text };
+                const body = activeToken ? { message: text } : { message: text, siswa_id: currentStudent.id };
+                const headers = { 'Content-Type': 'application/json' };
+                if (activeToken) headers['Authorization'] = `Bearer ${activeToken}`;
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${activeToken}`,
-                        'Content-Type': 'application/json'
-                    },
+                    headers,
                     body: JSON.stringify(body)
                 });
 
@@ -382,8 +386,10 @@
                 } else {
                     const err = await res.json().catch(() => ({}));
                     if (res.status === 401) {
-                        AuthUtils.clearAuthStorage();
+                        if (activeToken) AuthUtils.clearAuthStorage();
                         addChatMessage('Sesi login Anda tidak valid atau telah berakhir. Silakan login kembali terlebih dahulu.', 'ai');
+                    } else if (res.status === 404) {
+                        addChatMessage(err.error || 'Data siswa tidak ditemukan. Silakan cari ulang.', 'ai');
                     } else {
                         addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
                     }
@@ -414,7 +420,7 @@
                 <button class="chat-close" onclick="toggleChat()" aria-label="Tutup">&times;</button>
             </div>
             <div class="chat-messages" id="chat-messages">
-                <div class="chat-message ai">Halo! Saya asisten AI akademik ADINDA. Saya bisa membantu menganalisis keaktifan belajar, kehadiran absensi, dan jurnal pembelajaran anak Anda. Contoh: <i>"berikan ringkasan keaktifan anak selama satu minggu"</i></div>
+                <div class="chat-message ai">Halo! Saya asisten AI Portal Orang Tua ADINDA. Cari data siswa terlebih dahulu, lalu saya bisa membantu informasi kehadiran, izin, sakit, alpa, dan keterlambatan. Contoh: <i>"berapa persentase kehadiran anak saya?"</i></div>
                 <div class="chat-placeholder">Ketik pertanyaan akademik Anda di bawah...</div>
             </div>
             <div class="chat-input-area">

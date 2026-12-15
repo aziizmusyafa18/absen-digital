@@ -29,7 +29,7 @@ SET time_zone = "+00:00";
 
 CREATE TABLE `absensi` (
   `id` int(11) NOT NULL,
-  `status` enum('hadir','izin','tanpa_ket') NOT NULL DEFAULT 'hadir',
+  `status` enum('hadir','izin','sakit','tanpa_ket') NOT NULL DEFAULT 'hadir',
   `keterangan` text DEFAULT NULL,
   `createdAt` datetime NOT NULL,
   `updatedAt` datetime NOT NULL,

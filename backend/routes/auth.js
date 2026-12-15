@@ -93,7 +93,7 @@ router.put('/profile', authMiddleware, upload.single('foto'), async (req, res) =
     let user;
     if (role === 'guru' || role === 'admin') {
       user = await Guru.findByPk(userId);
-    } else if (role === 'orang_tua') {
+    } else if (role === 'orang_tua' || role === 'ortu') {
       user = await OrangTua.findByPk(userId);
     } else if (role === 'siswa') {
       user = await Siswa.findByPk(userId);
@@ -153,7 +153,7 @@ router.get('/profile', authMiddleware, async (req, res) => {
       user = await Guru.findByPk(userId, {
         attributes: { exclude: ['password'] }
       });
-    } else if (role === 'orang_tua') {
+    } else if (role === 'orang_tua' || role === 'ortu') {
       user = await OrangTua.findByPk(userId, {
         attributes: { exclude: ['password'] }
       });

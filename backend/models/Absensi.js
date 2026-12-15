@@ -8,7 +8,7 @@ const Absensi = sequelize.define('Absensi', {
     autoIncrement: true
   },
   status: {
-    type: DataTypes.ENUM('hadir', 'izin', 'tanpa_ket'),
+    type: DataTypes.ENUM('hadir', 'izin', 'sakit', 'tanpa_ket'),
     allowNull: false,
     defaultValue: 'hadir'
   },

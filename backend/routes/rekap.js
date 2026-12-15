@@ -1031,7 +1031,7 @@ router.get('/per-kelas/:kelas_id', authMiddleware, adminOnly, async (req, res) =
         });
 
         // Map siswa dengan rekap bulanan
-        const siswaList = kelas.siswa || [];
+        const siswaList = kelas.Siswas || [];
         const siswaRekap = siswaList.map(siswa => {
             const absensiSiswa = absensiList.filter(a => a.siswa_id === siswa.id);
 

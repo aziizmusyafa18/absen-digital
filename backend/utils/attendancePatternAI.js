@@ -65,7 +65,7 @@ async function getStudentAttendanceData(siswaId, weeks = 4) {
             id: siswa.id,
             nama: siswa.nama,
             nis: siswa.nis,
-            kelas: siswa.Kela ? siswa.Kela.nama : (siswa.Kelas ? siswa.Kelas.nama : '-'),
+            kelas: siswa.Kelas ? siswa.Kelas.nama : '-',
             no_hp_ortu: siswa.no_hp_ortu,
             nama_ortu: siswa.nama_ortu
         },

@@ -71,6 +71,12 @@ const initializeDatabase = async () => {
         await sequelize.query("ALTER TABLE `siswa` ADD COLUMN `nama_ortu` VARCHAR(255) NULL");
       }
 
+      // Pastikan enum status absensi mendukung 'sakit' (dipakai modul rekap, chatbot, dan konteks akademik)
+      const [colsStatusAbsensi] = await sequelize.query("SHOW COLUMNS FROM `absensi` LIKE 'status'");
+      if (colsStatusAbsensi.length > 0 && !/sakit/i.test(String(colsStatusAbsensi[0].Type || ''))) {
+        await sequelize.query("ALTER TABLE `absensi` MODIFY COLUMN `status` ENUM('hadir', 'izin', 'sakit', 'tanpa_ket') NOT NULL DEFAULT 'hadir'");
+      }
+
       // Pastikan indeks komposit penting untuk percepatan query dashboard guru tersedia
       const ensureIndex = async (table, indexName, createSql) => {
         const [rows] = await sequelize.query(`SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`, {

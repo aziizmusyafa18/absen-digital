@@ -66,10 +66,11 @@ router.get('/search/:query', async (req, res) => {
 
     // Return formatted data
     res.json({
+      id: siswa.id,
       nama: siswa.nama,
       nis: siswa.nis,
       foto: siswa.foto,
-      kelas: siswa.Kela ? siswa.Kela.nama : (siswa.Kelas ? siswa.Kelas.nama : '-'),
+      kelas: siswa.Kelas ? siswa.Kelas.nama : '-',
       hadir,
       izin,
       alpha,

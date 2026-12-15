@@ -1,11 +1,11 @@
 const express = require('express');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, ortuOnly } = require('../middleware/auth');
 const { OrangTua, Siswa, Absensi, Jurnal, Kelas, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const router = express.Router();
 
 // Get anak yang diasuh
-router.get('/anak', authMiddleware, async (req, res) => {
+router.get('/anak', authMiddleware, ortuOnly, async (req, res) => {
   try {
     const ortu = await OrangTua.findByPk(req.user.id, {
       include: [{
@@ -24,7 +24,7 @@ router.get('/anak', authMiddleware, async (req, res) => {
 });
 
 // Get riwayat absen anak
-router.get('/anak/:siswaId/riwayat', authMiddleware, async (req, res) => {
+router.get('/anak/:siswaId/riwayat', authMiddleware, ortuOnly, async (req, res) => {
   try {
     const { siswaId } = req.params;
     const { tanggal_mulai, tanggal_selesai } = req.query;
@@ -86,7 +86,7 @@ router.get('/anak/:siswaId/riwayat', authMiddleware, async (req, res) => {
 });
 
 // Get statistik kehadiran anak
-router.get('/anak/:siswaId/statistik', authMiddleware, async (req, res) => {
+router.get('/anak/:siswaId/statistik', authMiddleware, ortuOnly, async (req, res) => {
   try {
     const { siswaId } = req.params;
     const { bulan, tahun } = req.query;

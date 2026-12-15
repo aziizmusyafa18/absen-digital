@@ -19,7 +19,7 @@ const QUERY_STOPWORDS = new Set([
 
 function getKelasNama(siswa) {
   if (!siswa) return '-';
-  return (siswa.Kela && siswa.Kela.nama) || (siswa.Kelas && siswa.Kelas.nama) || '-';
+  return (siswa.Kelas && siswa.Kelas.nama) || '-';
 }
 
 function normalizeSearchText(text) {

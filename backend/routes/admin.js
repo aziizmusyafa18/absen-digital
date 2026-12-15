@@ -2,6 +2,7 @@ const express = require('express');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const { Jurnal, Absensi, Siswa, Kelas, Guru, OrangTua, sequelize } = require('../models');
 const { getWaStatus, logoutWa, refreshQr } = require('../utils/whatsapp');
+const { generateGeminiText } = require('../utils/aiClient');
 const { Op } = require('sequelize');
 const router = express.Router();
 
@@ -321,7 +322,6 @@ router.get('/notifikasi/preview', authMiddleware, adminOnly, async (req, res) =>
 // POST: Trigger manual pengiriman notifikasi WA (untuk testing)
 router.post('/notifikasi/trigger', authMiddleware, adminOnly, async (req, res) => {
   try {
-    const { GoogleGenerativeAI } = require('@google/generative-ai');
     const { sendWhatsAppMessage } = require('../utils/whatsapp');
 
     const startOfDay = new Date();
@@ -365,9 +365,6 @@ router.post('/notifikasi/trigger', authMiddleware, adminOnly, async (req, res) =
     else if (jam >= 15 && jam < 18) waktu = 'Sore';
     else if (jam >= 18) waktu = 'Malam';
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'dummy_key');
-    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' });
-
     let dikirim = 0;
     const { getStudentAttendanceData, detectHeuristicPatterns } = require('../utils/attendancePatternAI');
 
@@ -403,8 +400,8 @@ Instruksi Khusus (SANGAT PENTING):
 1. Awali kalimat TEPAT dengan: "Selamat ${waktu.toLowerCase()} Bapak/Ibu, berikut adalah rekap absensi harian ananda ${data.siswa.nama} pada hari ini..."
 2. Buatlah laporan singkat (maks 2-3 paragraf), gunakan bahasa natural layaknya chat WA. Sampaikan temuan pola jika ada dengan ramah dan solutif.
 3. Jangan gunakan format markdown yang aneh-aneh (hindari bintang * di awal list).`;
-        const result = await model.generateContent(prompt);
-        pesan = result.response.text().trim();
+        const { text } = await generateGeminiText(prompt, { timeoutMs: 12000, tag: 'Admin WA' });
+        pesan = text.trim();
       } catch (e) {
         pesan = `Selamat ${waktu.toLowerCase()} Bapak/Ibu, berikut adalah rekap absensi harian ananda *${data.siswa.nama}* pada hari ini (${tanggalStr}):\n\n${listMasalah}\n\nMohon perhatian dan konfirmasinya ke pihak sekolah jika terdapat kekeliruan. Terima kasih.`;
       }

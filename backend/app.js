@@ -81,6 +81,7 @@ const importRoutes = require('./routes/import');
 const rekapRoutes = require('./routes/rekap');
 const publicSearchRoutes = require('./routes/publicSearch');
 const chatbotRoutes = require('./routes/chatbot');
+const orangTuaRoutes = require('./routes/orangTua');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/guru', guruRoutes);
@@ -90,6 +91,7 @@ app.use('/api/import', importRoutes);
 app.use('/api/rekap', rekapRoutes);
 app.use('/api/public', publicSearchRoutes);
 app.use('/api/chatbot', chatbotRoutes);
+app.use('/api/ortu', orangTuaRoutes);
 
 // Serve index.html for root
 app.get('/', (req, res) => {

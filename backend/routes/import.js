@@ -540,6 +540,3 @@ router.get('/template/:entityType', authMiddleware, adminOnly, async (req, res) 
 });
 
 module.exports = router;
-
-
-module.exports = router;

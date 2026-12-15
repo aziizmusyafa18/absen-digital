@@ -1,5 +1,5 @@
 const express = require('express');
-const { authMiddleware } = require('../middleware/auth');
+const { optionalAuth } = require('../middleware/auth');
 const {
   Siswa,
   OrangTua,
@@ -193,6 +193,19 @@ ATURAN KETAT (HARUS DIPATUHI):
 8. Bila pengguna menanyakan nilai, paparkan daftar nilai yang tercatat secara ringkas dan objektif.
 `;
 
+const PUBLIC_SYSTEM_PROMPT = `
+Kamu adalah Asisten AI Portal Orang Tua Sekolah ADINDA.
+Tugasmu HANYA menjawab pertanyaan seputar kehadiran dan kedisiplinan waktu datang siswa berdasarkan data yang diberikan.
+
+ATURAN KETAT (HARUS DIPATUHI):
+1. HANYA bahas kehadiran (hadir, izin, sakit, alpa, persentase) dan keterlambatan.
+2. JANGAN membahas nilai, catatan guru, materi pelajaran, atau data siswa lain.
+3. Jika pengguna meminta nilai atau catatan guru, tolak dengan sopan dan arahkan untuk menghubungi wali kelas.
+4. Jika data belum tersedia, katakan dengan jujur bahwa data belum tercatat.
+5. Jangan mengarang angka. Gunakan hanya angka dari konteks.
+6. Gunakan bahasa Indonesia yang santun, ringkas, dan mudah dipahami orang tua.
+`;
+
 /**
  * Mengecek apakah pertanyaan di luar topik akademik berdasarkan kata kunci
  */
@@ -306,10 +319,236 @@ function isSpecificQuery(message) {
   return queryRegex.test(message);
 }
 
+function formatTanggalSingkat(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function buildPublicAttendanceStats(absensiList) {
+  let hadir = 0, izin = 0, sakit = 0, alpa = 0, terlambat = 0;
+  const alpaPerMapel = {};
+
+  (absensiList || []).forEach((a) => {
+    if (a.status === 'hadir') hadir++;
+    else if (a.status === 'izin') izin++;
+    else if (a.status === 'sakit') sakit++;
+    else if (a.status === 'tanpa_ket' || a.status === 'alpa') alpa++;
+
+    const jurnal = a.Jurnal || {};
+    if (jurnal.status_masuk === 'terlambat') terlambat++;
+    if ((a.status === 'tanpa_ket' || a.status === 'alpa') && jurnal.mata_pelajaran) {
+      alpaPerMapel[jurnal.mata_pelajaran] = (alpaPerMapel[jurnal.mata_pelajaran] || 0) + 1;
+    }
+  });
+
+  const total = (absensiList || []).length;
+  const persentase = total > 0 ? Math.round((hadir / total) * 100) : 0;
+  return { total, hadir, izin, sakit, alpa, terlambat, persentase, alpaPerMapel };
+}
+
+function buildPublicAttendanceContext(siswaData, absensiList) {
+  const nama = siswaData.nama;
+  const kelasNama = getKelasNama(siswaData);
+  const stats = buildPublicAttendanceStats(absensiList);
+  const mapelAlpa = Object.entries(stats.alpaPerMapel)
+    .map(([mapel, jumlah]) => `${mapel} (${jumlah}x)`)
+    .join(', ') || '-';
+
+  const recent = (absensiList || []).slice(0, 8).map((a) => {
+    const jurnal = a.Jurnal || {};
+    const status = a.status === 'tanpa_ket' ? 'alpa' : a.status;
+    return `- ${formatTanggalSingkat(jurnal.tanggal)} | ${jurnal.mata_pelajaran || '-'} | ${status}`;
+  });
+
+  return [
+    `Data kehadiran 30 hari terakhir ananda ${nama} (${kelasNama}):`,
+    `- Total sesi tercatat: ${stats.total}`,
+    `- Hadir: ${stats.hadir} sesi`,
+    `- Izin: ${stats.izin} sesi`,
+    `- Sakit: ${stats.sakit} sesi`,
+    `- Alpa/Tanpa Keterangan: ${stats.alpa} sesi`,
+    `- Persentase kehadiran: ${stats.persentase}%`,
+    `- Keterlambatan: ${stats.terlambat} sesi`,
+    `- Alpa per mata pelajaran: ${mapelAlpa}`,
+    recent.length ? `\nRiwayat terakhir:\n${recent.join('\n')}` : ''
+  ].filter(Boolean).join('\n');
+}
+
+function buildDeterministicPublicReply(siswaData, absensiList, message) {
+  const nama = siswaData.nama;
+  const kelasNama = getKelasNama(siswaData);
+  const stats = buildPublicAttendanceStats(absensiList);
+
+  if (stats.total === 0) {
+    return `Belum ada riwayat absensi 30 hari terakhir yang tercatat untuk ananda **${nama}** (${kelasNama}).`;
+  }
+
+  const lower = message.toLowerCase();
+  const mapelAlpa = Object.entries(stats.alpaPerMapel)
+    .map(([mapel, jumlah]) => `• ${mapel}: ${jumlah}x alpa`)
+    .join('\n');
+
+  if (/terlambat|disiplin|datang|jam/i.test(lower)) {
+    return `Kedisiplinan waktu datang ananda **${nama}** (${kelasNama}) dari ${stats.total} sesi terakhir:\n\n` +
+      `• Tepat waktu: ${stats.total - stats.terlambat} sesi\n` +
+      `• Terlambat: ${stats.terlambat} sesi`;
+  }
+
+  if (/alpa|alpha|bolos|tidak hadir/i.test(lower)) {
+    return `Rekap ketidakhadiran ananda **${nama}** (${kelasNama}) dari ${stats.total} sesi terakhir:\n\n` +
+      `• Alpa/Tanpa Keterangan: ${stats.alpa} sesi\n` +
+      `• Izin: ${stats.izin} sesi | Sakit: ${stats.sakit} sesi\n` +
+      (mapelAlpa ? `\nRincian alpa per mata pelajaran:\n${mapelAlpa}` : '\nTidak ada catatan alpa per mata pelajaran.');
+  }
+
+  return `Ringkasan kehadiran ananda **${nama}** (${kelasNama}) dari ${stats.total} sesi terakhir:\n\n` +
+    `• Hadir: ${stats.hadir} sesi (**${stats.persentase}%**)\n` +
+    `• Izin: ${stats.izin} sesi | Sakit: ${stats.sakit} sesi | Alpa: ${stats.alpa} sesi\n` +
+    `• Terlambat: ${stats.terlambat} sesi`;
+}
+
+async function handlePublicAsk(req, res, reqStartedAt) {
+  const { message, siswa_id } = req.body || {};
+
+  if (!message || message.trim() === '') {
+    return res.status(400).json({ error: 'Pesan tidak boleh kosong' });
+  }
+
+  const trimmedMsg = message.trim();
+
+  if (isNonAcademicQuestion(trimmedMsg)) {
+    return res.json({
+      reply: 'Maaf, saya tidak dapat menjawab pertanyaan tersebut. Saya adalah Asisten AI Portal Orang Tua yang hanya melayani pertanyaan seputar kehadiran dan kedisiplinan siswa.',
+      isAcademic: false,
+      response_time_ms: Date.now() - reqStartedAt
+    });
+  }
+
+  if (/(nilai|raport|rapor|catatan\s+guru|materi\s+pelajaran|materi\s+belajar)/i.test(trimmedMsg)) {
+    return res.json({
+      reply: 'Maaf, portal orang tua hanya menampilkan informasi kehadiran. Untuk nilai dan catatan guru, silakan hubungi wali kelas.',
+      isAcademic: true,
+      refused: true,
+      response_time_ms: Date.now() - reqStartedAt
+    });
+  }
+
+  const siswaId = parseInt(siswa_id, 10);
+  if (!siswaId) {
+    return res.json({
+      reply: 'Silakan cari data siswa terlebih dahulu pada kolom pencarian, lalu tanyakan kehadirannya kepada saya.',
+      isAcademic: true,
+      needStudent: true,
+      response_time_ms: Date.now() - reqStartedAt
+    });
+  }
+
+  const siswaData = await Siswa.findOne({
+    where: { id: siswaId, status: 'aktif' },
+    include: [{ model: Kelas, attributes: ['id', 'nama'] }]
+  });
+
+  if (!siswaData) {
+    return res.status(404).json({ error: 'Data siswa tidak ditemukan.' });
+  }
+
+  const kelasNama = getKelasNama(siswaData);
+  const menuOptions = [
+    `Persentase kehadiran ${siswaData.nama}`,
+    `Riwayat alpa ${siswaData.nama}`,
+    `Apakah ${siswaData.nama} sering terlambat?`
+  ];
+
+  if (isGreetingMessage(trimmedMsg) || !isSpecificQuery(trimmedMsg)) {
+    return res.json({
+      reply: `Halo Bapak/Ibu! Saya Asisten AI Portal Orang Tua untuk **${siswaData.nama}** (${kelasNama}). Saya dapat membantu informasi kehadiran: hadir, izin, sakit, alpa, persentase kehadiran, dan keterlambatan.`,
+      isAcademic: true,
+      isGreeting: true,
+      siswa: {
+        id: siswaData.id,
+        nama: siswaData.nama,
+        nis: siswaData.nis,
+        kelas: kelasNama
+      },
+      options: menuOptions,
+      response_time_ms: Date.now() - reqStartedAt
+    });
+  }
+
+  const responseCacheKey = `resp:public:${siswaId}:${trimmedMsg.toLowerCase()}`;
+  const cachedResp = chatbotResponseCache.get(responseCacheKey);
+  if (cachedResp) {
+    return res.json({
+      ...cachedResp,
+      cached: true,
+      response_time_ms: Date.now() - reqStartedAt
+    });
+  }
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - 30);
+  startDate.setHours(0, 0, 0, 0);
+
+  const absensiList = await Absensi.findAll({
+    where: { siswa_id: siswaId },
+    include: [{
+      model: Jurnal,
+      where: { tanggal: { [Op.gte]: startDate } },
+      attributes: ['id', 'tanggal', 'mata_pelajaran', 'jam_mulai', 'jam_selesai', 'status_masuk', 'menit_keterlambatan'],
+      required: true
+    }],
+    order: [[Jurnal, 'tanggal', 'DESC']],
+    limit: 60
+  });
+
+  const publicContext = buildPublicAttendanceContext(siswaData, absensiList);
+  const fullPrompt = `${PUBLIC_SYSTEM_PROMPT}
+
+${publicContext}
+
+Pertanyaan pengguna: ${trimmedMsg}`;
+
+  let aiReply = '';
+  let source = 'gemini';
+  try {
+    aiReply = await generateGeminiContent(fullPrompt);
+  } catch (aiErr) {
+    console.warn('[Chatbot publik] Gemini gagal/timeout, memakai fallback deterministik:', aiErr.message);
+    aiReply = buildDeterministicPublicReply(siswaData, absensiList, trimmedMsg);
+    source = 'deterministic-fallback';
+  }
+
+  const payload = {
+    reply: aiReply,
+    isAcademic: true,
+    source,
+    siswa: {
+      id: siswaData.id,
+      nama: siswaData.nama,
+      nis: siswaData.nis,
+      kelas: kelasNama
+    }
+  };
+
+  chatbotResponseCache.set(responseCacheKey, payload, 45 * 1000);
+
+  return res.json({
+    ...payload,
+    cached: false,
+    response_time_ms: Date.now() - reqStartedAt
+  });
+}
+
 // POST /api/chatbot/ask
-router.post('/ask', authMiddleware, async (req, res) => {
+router.post('/ask', optionalAuth, async (req, res) => {
   const reqStartedAt = Date.now();
   try {
+    if (!req.user) {
+      return await handlePublicAsk(req, res, reqStartedAt);
+    }
+
     const { message, siswa_id } = req.body;
     const userId = req.user.id;
     const userRole = req.user.role;
