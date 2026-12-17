@@ -401,7 +401,13 @@ const sendWhatsAppMessage = (phone, message, siswaId = null) => {
 };
 
 const getWaStatus = () => {
-    return { status: waStatus, qr: waQrCode, error: waError, ready: isReady };
+    let safeError = null;
+    if (waStatus === 'INIT_FAILED' || waStatus === 'AUTH_FAILURE' || waStatus === 'DISCONNECTED') {
+        safeError = 'Gateway WhatsApp mengalami gangguan atau terputus.';
+    } else if (waError) {
+        safeError = 'Gateway WhatsApp mengalami gangguan.';
+    }
+    return { status: waStatus, qr: waQrCode, error: safeError, ready: isReady };
 };
 
 /**

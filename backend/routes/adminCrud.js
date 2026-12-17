@@ -4,10 +4,14 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
+const { uploadLimiter } = require('../middleware/rateLimit');
+const { safeUnlinkUpload } = require('../utils/safeFile');
 const { Guru, Kelas, Siswa, Jurnal, Absensi, GuruKelas, Jurusan, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const guruRoutes = require('./guru');
 const router = express.Router();
+
+router.use(uploadLimiter);
 
 const isValidTime = (time) =>
   typeof time === 'string' &&
@@ -203,7 +207,7 @@ router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (re
     const { username, password, nama, nip, mapel, jam_mulai, role = 'guru' } = req.body;
 
     if ((jam_mulai && !isValidTime(jam_mulai)) || (role === 'guru' && !isValidTime(jam_mulai))) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(400).json({ error: 'Jam wajib masuk guru harus diisi dengan format yang valid' });
     }
 
@@ -218,7 +222,7 @@ router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (re
     });
 
     if (existingGuru) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(400).json({
         error: 'Username atau NIP sudah digunakan'
       });
@@ -253,7 +257,7 @@ router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (re
       data: guruWithoutPassword
     });
   } catch (error) {
-    if (req.file) fs.unlinkSync(req.file.path);
+    if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
     res.status(500).json({ error: error.message });
   }
 });
@@ -267,7 +271,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
     const guru = await Guru.findByPk(id);
 
     if (!guru) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(404).json({ error: 'Guru not found' });
     }
 
@@ -277,7 +281,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
       (jam_mulai && !isValidTime(jam_mulai)) ||
       (roleBerikutnya === 'guru' && !isValidTime(jamMulaiBerikutnya))
     ) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(400).json({ error: 'Jam wajib masuk guru harus diisi dengan format yang valid' });
     }
 
@@ -294,7 +298,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
       });
 
       if (existingGuru) {
-        if (req.file) fs.unlinkSync(req.file.path);
+        if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
         return res.status(400).json({
           error: 'Username atau NIP sudah digunakan oleh guru lain'
         });
@@ -317,7 +321,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
       // Delete old photo if exists
       if (guru.foto) {
         const oldPath = path.join(__dirname, '..', guru.foto);
-        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+        safeUnlinkUpload(oldPath, 'profiles');
       }
       updateData.foto = 'uploads/profiles/' + req.file.filename;
     }
@@ -335,7 +339,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
       data: guruWithoutPassword
     });
   } catch (error) {
-    if (req.file) fs.unlinkSync(req.file.path);
+    if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
     res.status(500).json({ error: error.message });
   }
 });
@@ -369,7 +373,7 @@ router.delete('/guru/:id', authMiddleware, adminOnly, async (req, res) => {
     // Delete photo if exists
     if (guru.foto) {
       const photoPath = path.join(__dirname, '..', guru.foto);
-      if (fs.existsSync(photoPath)) fs.unlinkSync(photoPath);
+      safeUnlinkUpload(photoPath, 'profiles');
     }
 
     // Delete guru
@@ -488,7 +492,7 @@ router.post('/siswa', authMiddleware, adminOnly, upload.single('foto'), async (r
     const existingSiswa = await Siswa.findOne({ where: { nis } });
 
     if (existingSiswa) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(400).json({
         error: 'NIS sudah digunakan'
       });
@@ -497,7 +501,7 @@ router.post('/siswa', authMiddleware, adminOnly, upload.single('foto'), async (r
     // Check if kelas exists
     const kelas = await Kelas.findByPk(kelas_id);
     if (!kelas) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(400).json({
         error: 'Kelas tidak ditemukan'
       });
@@ -535,7 +539,7 @@ router.post('/siswa', authMiddleware, adminOnly, upload.single('foto'), async (r
       data: siswaWithKelas
     });
   } catch (error) {
-    if (req.file) fs.unlinkSync(req.file.path);
+    if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
     res.status(500).json({ error: error.message });
   }
 });
@@ -549,7 +553,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
     const siswa = await Siswa.findByPk(id);
 
     if (!siswa) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
       return res.status(404).json({ error: 'Siswa not found' });
     }
 
@@ -563,7 +567,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
       });
 
       if (existingSiswa) {
-        if (req.file) fs.unlinkSync(req.file.path);
+        if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
         return res.status(400).json({
           error: 'NIS sudah digunakan oleh siswa lain'
         });
@@ -574,7 +578,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
     if (kelas_id) {
       const kelas = await Kelas.findByPk(kelas_id);
       if (!kelas) {
-        if (req.file) fs.unlinkSync(req.file.path);
+        if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
         return res.status(400).json({
           error: 'Kelas tidak ditemukan'
         });
@@ -594,7 +598,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
     if (req.file) {
       if (siswa.foto) {
         const oldPath = path.join(__dirname, '..', siswa.foto);
-        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+        safeUnlinkUpload(oldPath, 'profiles');
       }
       updateData.foto = 'uploads/profiles/' + req.file.filename;
     }
@@ -617,7 +621,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
       data: siswaWithKelas
     });
   } catch (error) {
-    if (req.file) fs.unlinkSync(req.file.path);
+    if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
     res.status(500).json({ error: error.message });
   }
 });
@@ -639,7 +643,7 @@ router.delete('/siswa/:id', authMiddleware, adminOnly, async (req, res) => {
     // Delete photo if exists
     if (siswa.foto) {
       const photoPath = path.join(__dirname, '..', siswa.foto);
-      if (fs.existsSync(photoPath)) fs.unlinkSync(photoPath);
+      safeUnlinkUpload(photoPath, 'profiles');
     }
 
     // Delete all absensi records for this siswa first

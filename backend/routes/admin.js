@@ -80,7 +80,7 @@ router.get('/dashboard', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     console.error('Dashboard error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Gagal memuat dashboard admin' });
   }
 });
 
@@ -88,9 +88,15 @@ router.get('/dashboard', authMiddleware, adminOnly, async (req, res) => {
 router.get('/whatsapp/status', authMiddleware, adminOnly, async (req, res) => {
   try {
     const status = getWaStatus();
-    res.json(status);
+    res.json({
+      status: status.status,
+      ready: Boolean(status.ready),
+      qr: status.qr || null,
+      error: status.error ? 'Gateway WhatsApp mengalami gangguan' : null
+    });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('WA status error:', error);
+    res.status(500).json({ error: 'Gagal mengambil status WhatsApp' });
   }
 });
 

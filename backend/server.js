@@ -1,4 +1,5 @@
-const http = require('http');
+const fs = require('fs');
+const https = require('https');
 const socketIo = require('socket.io');
 const app = require('./app');
 const { sequelize } = require('./models');
@@ -11,23 +12,25 @@ require('./utils/whatsapp');
 // Inisialisasi Cron Jobs (Peringatan Harian)
 require('./utils/cron');
 
-const server = http.createServer(app);
-
-// Setup Socket.io
-const io = socketIo(server, {
-  cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
-  }
-});
-
-// Initialize socket handler
-const socketHandler = setupSocket(io);
-
-// Make io accessible to routes via app.set
-app.set('io', io);
-
 const PORT = process.env.PORT || 3000;
+const sslKeyPath = process.env.SSL_KEY_PATH;
+const sslCertPath = process.env.SSL_CERT_PATH;
+const useHttps = Boolean(sslKeyPath && sslCertPath);
+
+let server = null;
+let io = null;
+
+// Setup Socket.io dan handler realtime
+const setupRealtime = (httpServer) => {
+  io = socketIo(httpServer, {
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"]
+    }
+  });
+  setupSocket(io);
+  app.set('io', io);
+};
 
 // Initialize database and sync models
 const initializeDatabase = async () => {
@@ -105,18 +108,37 @@ const initializeDatabase = async () => {
 const startServer = async () => {
   await initializeDatabase();
 
-  server.listen(PORT, () => {
-    console.log(`🚀 Server is running on http://localhost:${PORT}`);
-    console.log(`📡 Socket.io is ready for realtime connections`);
-  });
+  if (useHttps) {
+    const credentials = {
+      key: fs.readFileSync(sslKeyPath),
+      cert: fs.readFileSync(sslCertPath)
+    };
+    server = https.createServer(credentials, app);
+    setupRealtime(server);
+    server.listen(PORT, () => {
+      console.log(`🚀 Server is running on https://localhost:${PORT}`);
+      console.log(`📡 Socket.io is ready for realtime connections`);
+    });
+  } else {
+    // Pengembangan lokal atau deployment di balik reverse proxy yang menangani TLS
+    server = app.listen(PORT, () => {
+      console.log(`🚀 Server is running on port ${PORT} (TLS ditangani reverse proxy di production)`);
+      console.log(`📡 Socket.io is ready for realtime connections`);
+    });
+    setupRealtime(server);
+  }
 };
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (err) => {
   console.error('Unhandled Promise Rejection:', err);
-  server.close(() => {
+  if (server) {
+    server.close(() => {
+      process.exit(1);
+    });
+  } else {
     process.exit(1);
-  });
+  }
 });
 
 startServer();

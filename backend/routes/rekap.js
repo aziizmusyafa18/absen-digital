@@ -577,7 +577,7 @@ router.get('/bulanan', authMiddleware, adminOnly, async (req, res) => {
 router.get('/export/nilai-bulanan/excel', authMiddleware, async (req, res) => {
     try {
         const { bulan, kelas_id, mata_pelajaran } = req.query;
-        if (!kelas_id || !mata_pelajaran || !bulan) {
+        if (!kelas_id || typeof mata_pelajaran !== 'string' || typeof bulan !== 'string' || !mata_pelajaran || !bulan) {
             return res.status(400).json({ success: false, error: 'Parameter kelas_id, mata_pelajaran, dan bulan wajib diisi' });
         }
 
@@ -837,7 +837,7 @@ router.get('/filter-options', authMiddleware, adminOnly, async (req, res) => {
 router.get('/filter-options/mapel', authMiddleware, async (req, res) => {
     try {
         const { kelas_id, bulan } = req.query;
-        if (!kelas_id || !bulan) {
+        if (!kelas_id || typeof bulan !== 'string' || !bulan) {
             return res.status(400).json({ success: false, error: 'Parameter kelas_id dan bulan wajib diisi.' });
         }
 

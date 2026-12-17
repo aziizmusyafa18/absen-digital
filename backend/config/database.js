@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { Sequelize } = require('sequelize');
 require('dotenv').config();
 
@@ -6,6 +7,13 @@ let sequelize;
 // Railway menggunakan DATABASE_URL atau MYSQL_URL
 if (process.env.DATABASE_URL || process.env.MYSQL_URL) {
   const dbUrl = process.env.DATABASE_URL || process.env.MYSQL_URL;
+  const sslOptions = {
+    require: true,
+    rejectUnauthorized: true
+  };
+  if (process.env.DB_SSL_CA) {
+    sslOptions.ca = fs.readFileSync(process.env.DB_SSL_CA, 'utf8');
+  }
   sequelize = new Sequelize(dbUrl, {
     dialect: 'mysql',
     logging: process.env.NODE_ENV === 'development' ? console.log : false,
@@ -16,10 +24,7 @@ if (process.env.DATABASE_URL || process.env.MYSQL_URL) {
       idle: 10000
     },
     dialectOptions: {
-      ssl: process.env.NODE_ENV === 'production' ? {
-        require: true,
-        rejectUnauthorized: false
-      } : false
+      ssl: process.env.NODE_ENV === 'production' ? sslOptions : false
     }
   });
 } else {

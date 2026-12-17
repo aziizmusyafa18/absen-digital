@@ -1,11 +1,33 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const multer = require('multer');
 const ExcelJS = require('exceljs');
 const path = require('path');
 const fs = require('fs');
+const { rateLimit } = require('express-rate-limit');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
+const { uploadLimiter } = require('../middleware/rateLimit');
+const { isAllowedImportPath, safeUnlinkUpload } = require('../utils/safeFile');
 const { Siswa, Kelas, Guru, OrangTua, Jurusan, GuruKelas } = require('../models');
+
+const importLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Terlalu banyak permintaan import. Silakan coba lagi nanti.' }
+});
+
+router.use(uploadLimiter);
+
+const getFallbackGuruPassword = () => {
+    const configured = process.env.DEFAULT_GURU_PASSWORD;
+    if (configured && configured.trim().length >= 8) {
+        return configured.trim();
+    }
+    return crypto.randomBytes(12).toString('base64url');
+};
 
 // Configure multer for file upload
 const storage = multer.diskStorage({
@@ -146,16 +168,18 @@ function autoDetectMapping(headers, entityType) {
 }
 
 // Parse Excel file and return headers + preview data
-router.post('/parse', authMiddleware, adminOnly, upload.single('file'), async (req, res) => {
+router.post('/parse', importLimiter, authMiddleware, adminOnly, upload.single('file'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, error: 'File tidak ditemukan' });
         }
 
         const entityType = req.body.entity_type || 'siswa';
-        const filePath = path.normalize(req.file.path);
+        const filePath = isAllowedImportPath(req.file.path);
 
-        console.log('Reading file:', filePath);
+        if (!filePath) {
+            return res.status(400).json({ success: false, error: 'Path file tidak valid' });
+        }
 
         if (!fs.existsSync(filePath)) {
             return res.status(400).json({ success: false, error: 'File tidak ditemukan di server' });
@@ -170,7 +194,7 @@ router.post('/parse', authMiddleware, adminOnly, upload.single('file'), async (r
             workbook.worksheets[0];
 
         if (!worksheet) {
-            fs.unlinkSync(filePath);
+            safeUnlinkUpload(filePath);
             return res.status(400).json({ success: false, error: 'Sheet tidak ditemukan' });
         }
 
@@ -185,7 +209,7 @@ router.post('/parse', authMiddleware, adminOnly, upload.single('file'), async (r
         });
 
         if (jsonData.length === 0) {
-            fs.unlinkSync(filePath);
+            safeUnlinkUpload(filePath);
             return res.status(400).json({ success: false, error: 'File Excel kosong' });
         }
 
@@ -238,20 +262,17 @@ router.post('/parse', authMiddleware, adminOnly, upload.single('file'), async (r
     } catch (error) {
         console.error('Parse error:', error);
         if (req.file) {
-            const tempPath = path.normalize(req.file.path);
-            if (fs.existsSync(tempPath)) {
-                fs.unlinkSync(tempPath);
-            }
+            safeUnlinkUpload(req.file.path);
         }
         res.status(500).json({ success: false, error: 'Gagal membaca file: ' + error.message });
     }
 });
 
 // Process import with user-confirmed mapping
-router.post('/process', authMiddleware, adminOnly, async (req, res) => {
+router.post('/process', importLimiter, authMiddleware, adminOnly, async (req, res) => {
     try {
         const { filePath, entityType, mapping, options } = req.body;
-        const normalizedPath = path.normalize(filePath);
+        const normalizedPath = isAllowedImportPath(filePath);
 
         if (!normalizedPath || !fs.existsSync(normalizedPath)) {
             return res.status(400).json({ success: false, error: 'File tidak ditemukan atau sudah expired' });
@@ -380,7 +401,7 @@ router.post('/process', authMiddleware, adminOnly, async (req, res) => {
                         defaults: {
                             nama: data.nama,
                             username: data.username,
-                            password: data.password || 'guru123',
+                            password: data.password || getFallbackGuruPassword(),
                             mapel: '-',
                             role: 'guru'
                         }
@@ -451,9 +472,7 @@ router.post('/process', authMiddleware, adminOnly, async (req, res) => {
             }
         }
 
-        if (fs.existsSync(normalizedPath)) {
-            fs.unlinkSync(normalizedPath);
-        }
+        safeUnlinkUpload(normalizedPath);
 
         res.json({
             success: true,
@@ -471,10 +490,10 @@ router.post('/process', authMiddleware, adminOnly, async (req, res) => {
 router.post('/cancel', authMiddleware, adminOnly, async (req, res) => {
     try {
         const { filePath } = req.body;
-        const normalizedPath = path.normalize(filePath);
+        const normalizedPath = isAllowedImportPath(filePath);
 
-        if (normalizedPath && fs.existsSync(normalizedPath)) {
-            fs.unlinkSync(normalizedPath);
+        if (normalizedPath) {
+            safeUnlinkUpload(normalizedPath);
         }
 
         res.json({ success: true, message: 'Import dibatalkan' });
@@ -514,7 +533,7 @@ router.get('/template/:entityType', authMiddleware, adminOnly, async (req, res) 
             const kelasContoh3 = kelasList[2]?.nama || 'XI TJKT A';
 
             sampleData = [
-                ['198501012010011001', 'Sari Indah, S.Pd', 'sari.indah', 'guru123', kelasContoh1, 'Matematika', '07:00'],
+                ['198501012010011001', 'Sari Indah, S.Pd', 'sari.indah', '', kelasContoh1, 'Matematika', '07:00'],
                 ['198501012010011001', 'Sari Indah, S.Pd', '', '', kelasContoh2, 'Matematika', '09:00'],
                 ['198601012010011002', 'Budi Hartono, M.Pd', 'budi.hartono', '', kelasContoh3, 'Bahasa Inggris', '08:00'],
             ];

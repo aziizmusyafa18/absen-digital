@@ -2,9 +2,13 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const zlib = require('zlib');
+const { rateLimit } = require('express-rate-limit');
 require('dotenv').config();
+const { apiLimiter } = require('./middleware/rateLimit');
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 // Gzip compression untuk respons JSON berukuran >= 1KB
 app.use((req, res, next) => {
@@ -49,6 +53,7 @@ app.use((req, res, next) => {
 });
 
 // Middleware
+app.use(apiLimiter);
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -94,7 +99,12 @@ app.use('/api/chatbot', chatbotRoutes);
 app.use('/api/ortu', orangTuaRoutes);
 
 // Serve index.html for root
-app.get('/', (req, res) => {
+app.get('/', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false
+}), (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/public/login.html'));
 });
 

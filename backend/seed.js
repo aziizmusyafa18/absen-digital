@@ -1,5 +1,19 @@
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { sequelize, Guru, Kelas, Siswa, OrangTua, GuruKelas } = require('./models');
+
+const getSeedPassword = (envVar, label) => {
+  const fromEnv = process.env[envVar];
+  if (fromEnv && fromEnv.trim().length >= 8) {
+    return fromEnv.trim();
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`${envVar} wajib diisi (minimal 8 karakter) di production`);
+  }
+  const generated = crypto.randomBytes(12).toString('base64url');
+  console.log(`ℹ️  ${envVar} tidak diatur. Password acak untuk ${label}: ${generated}`);
+  return generated;
+};
 
 const seedDatabase = async () => {
   try {
@@ -8,7 +22,7 @@ const seedDatabase = async () => {
     console.log('✅ Database synced');
 
     // Create Admin
-    const adminPassword = await bcrypt.hash('admin123', 10);
+    const adminPassword = await bcrypt.hash(getSeedPassword('SEED_ADMIN_PASSWORD', 'admin'), 10);
     await Guru.create({
       username: 'admin',
       password: adminPassword,
@@ -20,7 +34,7 @@ const seedDatabase = async () => {
     console.log('✅ Admin created');
 
     // Create Guru
-    const guruPassword = await bcrypt.hash('guru123', 10);
+    const guruPassword = await bcrypt.hash(getSeedPassword('SEED_GURU_PASSWORD', 'guru'), 10);
     const guru1 = await Guru.create({
       username: 'sari',
       password: guruPassword,
@@ -102,7 +116,7 @@ const seedDatabase = async () => {
     console.log('✅ Siswa XII TJKT A created');
 
     // Create Orang Tua untuk 5 siswa pertama
-    const ortuPassword = await bcrypt.hash('ortu123', 10);
+    const ortuPassword = await bcrypt.hash(getSeedPassword('SEED_ORTU_PASSWORD', 'orang tua'), 10);
 
     const ortu1 = await OrangTua.create({
       username: 'ortu_ahmad',

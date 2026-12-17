@@ -805,13 +805,19 @@ router.post("/nilai", authMiddleware, async (req, res) => {
     const { kelas_id, mata_pelajaran, nilai_list } = req.body;
     const guru_id = req.user.id;
 
-    if (!kelas_id || !mata_pelajaran || !nilai_list || !nilai_list.length) {
+    if (
+      !kelas_id ||
+      typeof mata_pelajaran !== "string" ||
+      !Array.isArray(nilai_list) ||
+      nilai_list.length === 0
+    ) {
       throw new Error(
         "Data tidak lengkap: kelas_id, mata_pelajaran, dan nilai_list wajib diisi.",
       );
     }
 
     const nilaiPromises = nilai_list.map((item) => {
+      if (!item || typeof item !== "object") return null;
       const parsedNilai = parseFloat(item.nilai);
       // Skip if value is null, empty, or not a valid number
       if (item.nilai === null || item.nilai === "" || isNaN(parsedNilai)) {
@@ -854,7 +860,7 @@ router.post("/nilai", authMiddleware, async (req, res) => {
     console.error("Error submitting nilai:", error); // Log full error object
     res
       .status(500)
-      .json({ success: false, error: error.message, details: error.name }); // Send error name to client
+      .json({ success: false, error: "Gagal menyimpan nilai." });
   }
 });
 
@@ -901,17 +907,20 @@ router.get("/export-nilai", authMiddleware, async (req, res) => {
     }
 
     whereClause.kelas_id = kelas_id;
-    if (mata_pelajaran && mata_pelajaran.trim()) {
+    if (typeof mata_pelajaran === "string" && mata_pelajaran.trim()) {
       whereClause.mata_pelajaran = mata_pelajaran.trim();
     }
 
     if (jenis === "harian" && tanggal) {
-      const startDate = new Date(tanggal);
+      const startDate = new Date(String(tanggal));
       startDate.setHours(0, 0, 0, 0);
-      const endDate = new Date(tanggal);
+      const endDate = new Date(String(tanggal));
       endDate.setHours(23, 59, 59, 999);
       whereClause.tanggal = { [Op.between]: [startDate, endDate] };
     } else if (jenis === "bulanan" && bulan) {
+      if (typeof bulan !== "string") {
+        return res.status(400).send("Format bulan tidak valid.");
+      }
       const year = parseInt(bulan.split("-")[0]);
       const month = parseInt(bulan.split("-")[1]) - 1;
       const startDate = new Date(year, month, 1);
@@ -1177,7 +1186,7 @@ router.get("/kelas/:kelasId/analisis", authMiddleware, async (req, res) => {
     console.error("[GET /api/guru/kelas/:kelasId/analisis] Error:", error);
     res.status(500).json({
       success: false,
-      error: error.message || "Gagal menganalisis pola ketidakhadiran kelas",
+      error: "Gagal menganalisis pola ketidakhadiran kelas",
     });
   }
 });
@@ -1192,12 +1201,13 @@ router.get("/whatsapp/status", authMiddleware, async (req, res) => {
     const wa = getWaStatus();
     res.json({
       success: true,
-      status: wa.status,
+      status: String(wa.status || "UNKNOWN"),
       ready: Boolean(wa.ready),
-      error: wa.error || null,
+      error: wa.error ? "Gateway WhatsApp mengalami gangguan" : null,
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("[GET /api/guru/whatsapp/status] Error:", error);
+    res.status(500).json({ success: false, error: "Gagal mengambil status WhatsApp" });
   }
 });
 
@@ -1292,7 +1302,7 @@ router.post("/kelas/:kelasId/kirim-wa-massal", authMiddleware, async (req, res) 
       }
       const qr = sendWhatsAppMessage(phone, msg, s.id);
       if (qr.queued) queuedCount++;
-      else skipped.push({ siswa_id: s.id, nama: s.nama, reason: qr.error || "Gagal antre" });
+      else skipped.push({ siswa_id: s.id, nama: s.nama, reason: "Gagal antre" });
     }
 
     const wa = getWaStatus();
@@ -1301,13 +1311,13 @@ router.post("/kelas/:kelasId/kirim-wa-massal", authMiddleware, async (req, res) 
       queued_count: queuedCount,
       skipped_count: skipped.length,
       skipped,
-      wa_status: wa.status,
+      wa_status: String(wa.status || "UNKNOWN"),
       wa_ready: Boolean(wa.ready),
       message: `${queuedCount} pesan berhasil masuk antrean WhatsApp${skipped.length ? ` (${skipped.length} dilewati karena nomor/pesan belum lengkap)` : ""}.`,
     });
   } catch (error) {
     console.error("[POST /api/guru/kelas/:kelasId/kirim-wa-massal] Error:", error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: "Gagal mengirim notifikasi WhatsApp" });
   }
 });
 

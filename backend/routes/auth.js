@@ -6,8 +6,12 @@ const path = require('path');
 const fs = require('fs');
 const { Guru, OrangTua, Siswa } = require('../models');
 const { authMiddleware } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimit');
+const { safeUnlinkUpload } = require('../utils/safeFile');
 const guruRoutes = require('./guru');
 const router = express.Router();
+
+router.use(authLimiter);
 
 // Configure multer for profile pictures
 const storage = multer.diskStorage({
@@ -113,9 +117,7 @@ router.put('/profile', authMiddleware, upload.single('foto'), async (req, res) =
       // Delete old photo if exists
       if (user.foto) {
         const oldPath = path.join(__dirname, '..', user.foto);
-        if (fs.existsSync(oldPath)) {
-          fs.unlinkSync(oldPath);
-        }
+        safeUnlinkUpload(oldPath, 'profiles');
       }
       updateData.foto = 'uploads/profiles/' + req.file.filename;
     }

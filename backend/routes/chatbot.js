@@ -412,7 +412,7 @@ function buildDeterministicPublicReply(siswaData, absensiList, message) {
 async function handlePublicAsk(req, res, reqStartedAt) {
   const { message, siswa_id } = req.body || {};
 
-  if (!message || message.trim() === '') {
+  if (typeof message !== 'string' || message.trim() === '') {
     return res.status(400).json({ error: 'Pesan tidak boleh kosong' });
   }
 
@@ -553,7 +553,7 @@ router.post('/ask', optionalAuth, async (req, res) => {
     const userId = req.user.id;
     const userRole = req.user.role;
 
-    if (!message || message.trim() === '') {
+    if (typeof message !== 'string' || message.trim() === '') {
       return res.status(400).json({ error: 'Pesan tidak boleh kosong' });
     }
 
