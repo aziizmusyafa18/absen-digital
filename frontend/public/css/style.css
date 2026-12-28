@@ -2110,15 +2110,10 @@ h4,
   font-weight: 700;
 }
 
-.guru-shell #riwayat-absen-table-wrap .table-custom {
-  min-width: 900px;
-}
-
 .guru-shell #riwayat-nilai-table-wrap .table-custom {
   min-width: 760px;
 }
 
-.guru-shell #riwayat-absen-table-wrap .btn,
 .guru-shell #riwayat-nilai-table-wrap .btn {
   width: 44px;
   min-width: 44px;
@@ -5238,6 +5233,286 @@ button#chat-toggle .chat-badge.pulse {
 }
 
 /* =====================================================
+   Riwayat Absensi & Jurnal (guru)
+   Catatan mengajar dibaca sebagai baris waktu: kapan, kelas apa,
+   materi apa, dan bagaimana kehadirannya. Di layar sempit tiap
+   baris menjadi kartu, bukan tabel yang melebar ke samping.
+   ===================================================== */
+#view-absen {
+  --absen-ink: #0f172a;
+  --absen-muted: #64748b;
+  --absen-line: #e2e8f0;
+  --absen-soft: #f8fafc;
+}
+
+#view-absen .absen-history-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+#view-absen .absen-history-body {
+  padding: 0 1.25rem 1.1rem;
+}
+
+#view-absen .absen-results-meta {
+  margin: 0;
+  padding: 0.7rem 0 0.6rem;
+  color: var(--absen-muted);
+  font-size: 0.78rem;
+}
+
+#view-absen .absen-history-body .table-responsive {
+  border: 1px solid var(--absen-line);
+  border-radius: 10px;
+}
+
+#view-absen .absen-history-table {
+  min-width: 840px;
+}
+
+#view-absen .absen-history-table thead th {
+  background: var(--absen-soft);
+  border-bottom: 1px solid var(--absen-line);
+}
+
+#view-absen .absen-history-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+#view-absen .absen-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+}
+
+#view-absen .absen-date strong {
+  color: var(--absen-ink);
+  font-size: 0.83rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#view-absen .absen-date span {
+  color: var(--absen-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#view-absen .absen-class {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+#view-absen .absen-class > span:last-child {
+  color: var(--absen-muted);
+  font-size: 0.78rem;
+}
+
+#view-absen .absen-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: var(--bg-alt);
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#view-absen .absen-materi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 260px;
+  overflow: hidden;
+  color: #334155;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#view-absen .absen-materi-empty {
+  color: var(--absen-muted);
+}
+
+#view-absen .absen-attendance {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+#view-absen .absen-count {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  min-width: 2rem;
+  line-height: 1.1;
+}
+
+#view-absen .absen-count strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#view-absen .absen-count > span {
+  color: var(--absen-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#view-absen .absen-count-hadir strong {
+  color: #15803d;
+}
+
+#view-absen .absen-count-izin strong {
+  color: #b45309;
+}
+
+#view-absen .absen-count-alpha strong {
+  color: #b91c1c;
+}
+
+#view-absen .absen-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#view-absen .absen-status-dot {
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#view-absen .absen-status-ontime {
+  color: #15803d;
+}
+
+#view-absen .absen-status-late {
+  color: #b45309;
+}
+
+#view-absen .absen-analysis-btn {
+  padding: 0.45rem 0.8rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 1280px) {
+  #view-absen .absen-history-body {
+    padding: 0 0.9rem 0.9rem;
+  }
+
+  #view-absen .absen-history-body .table-responsive {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  #view-absen .absen-history-table {
+    display: block;
+    min-width: 0;
+  }
+
+  #view-absen .absen-history-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #view-absen .absen-history-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 0.7rem;
+    align-items: start;
+  }
+
+  #view-absen .absen-history-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "when status"
+      "class class"
+      "materi materi"
+      "attendance action";
+    gap: 0.6rem 0.8rem;
+    padding: 0.9rem;
+    border: 1px solid var(--absen-line);
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  #view-absen .absen-history-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  #view-absen .absen-col-when {
+    grid-area: when;
+  }
+
+  #view-absen .absen-col-status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  #view-absen .absen-col-class {
+    grid-area: class;
+  }
+
+  #view-absen .absen-col-materi {
+    grid-area: materi;
+  }
+
+  #view-absen .absen-col-attendance {
+    grid-area: attendance;
+    align-self: center;
+  }
+
+  #view-absen .absen-col-action {
+    grid-area: action;
+    justify-self: end;
+  }
+
+  #view-absen .absen-class {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+  }
+
+  #view-absen .absen-materi {
+    display: block;
+    max-width: none;
+    overflow: visible;
+  }
+
+  #view-absen .absen-analysis-btn {
+    width: 100%;
+  }
+}
+
+/* =====================================================
    Input & Rekap Nilai (guru)
    Identitas: buku nilai biru dinas. Pengaturan ringkas di atas,
    lembar nilai menjadi fokus, riwayat dan ekspor jadi pendukung.
@@ -5859,10 +6134,600 @@ button#chat-toggle .chat-badge.pulse {
   }
 }
 
+/* Log Analisis Jurnal (JIM) modal */
+.jim-log-table {
+  width: 100%;
+  min-width: 880px;
+  table-layout: fixed;
+}
+
+.jim-log-table th,
+.jim-log-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#modalJurnalLog button:not(:disabled),
+#modalJurnalLog select,
+.jim-log-trigger {
+  cursor: pointer;
+}
+
+#modalJurnalLog .form-select,
+#modalJurnalLog .btn-outline {
+  border-color: #64748b;
+}
+
+#modalJurnalLog .btn-outline:hover:not(:disabled) {
+  border-color: #334155;
+}
+
+#modalJurnalLog button:focus-visible,
+#modalJurnalLog select:focus-visible,
+#modalJurnalLog .btn-close:focus-visible,
+.jim-log-trigger:focus-visible {
+  outline: 3px solid #0d6efd;
+  outline-offset: 2px;
+  box-shadow: none;
+  transition: none;
+}
+
+@media (max-width: 767.98px) {
+  #modalJurnalLog .modal-body {
+    padding: 1rem !important;
+  }
+
+  #modalJurnalLog .btn,
+  #modalJurnalLog .form-select,
+  .jim-log-trigger {
+    min-height: 44px;
+  }
+
+  #modalJurnalLog .btn-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #view-nilai .nilai-input,
   #view-nilai .nilai-tag,
   #view-nilai .nilai-score-chip {
     transition: none !important;
+  }
+}
+
+/* =====================================================
+   Aktivitas Absensi Real-time (admin)
+   Panel monitoring operasional: satu baris waktu per sesi.
+   Di layar sampai 1340px tiap sesi menjadi kartu agar nama guru,
+   mapel, status, dan kehadiran tetap terbaca tanpa scroll samping.
+   ===================================================== */
+.absen-live-card {
+  --absen-live-ink: #0f172a;
+  --absen-live-muted: #475569;
+  --absen-live-line: #e2e8f0;
+  --absen-live-soft: #f8fafc;
+}
+
+.absen-live-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.absen-live-title {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.absen-live-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 1.15rem;
+}
+
+.absen-live-heading {
+  color: var(--text-main);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.absen-live-meta {
+  margin: 0.2rem 0 0;
+  color: var(--absen-live-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.absen-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.absen-live-actions .btn {
+  min-height: 44px;
+}
+
+.absen-live-actions .btn-outline-primary,
+.absen-live-state .btn-outline-primary {
+  border-color: #1d4ed8;
+  background: #fff;
+  color: #1d4ed8;
+}
+
+.absen-live-actions .btn-outline-primary:hover:not(:disabled),
+.absen-live-state .btn-outline-primary:hover:not(:disabled) {
+  border-color: #1e40af;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.absen-live-actions .btn-outline-primary:active:not(:disabled),
+.absen-live-state .btn-outline-primary:active:not(:disabled) {
+  border-color: #1e40af;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.absen-live-actions .btn-primary {
+  border-color: #1e3a8a;
+  background: #1e3a8a;
+  color: #fff;
+}
+
+.absen-live-actions .btn-primary:hover:not(:disabled) {
+  border-color: #1e40af;
+  background: #1e40af;
+  color: #fff;
+}
+
+.absen-live-actions .btn-primary:disabled {
+  opacity: 0.85;
+}
+
+.absen-live-actions .btn-outline {
+  border-color: #64748b;
+}
+
+.absen-live-actions .btn-outline:hover:not(:disabled) {
+  border-color: #334155;
+}
+
+.absen-live-card button:not(:disabled) {
+  cursor: pointer;
+}
+
+.absen-live-card button:focus-visible {
+  outline: 3px solid #0d6efd;
+  outline-offset: 2px;
+  box-shadow: none;
+  transition: none;
+}
+
+.absen-live-body {
+  min-width: 0;
+}
+
+.absen-live-table-wrap {
+  border: 1px solid var(--absen-live-line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.absen-live-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.absen-live-card .absen-live-table thead th {
+  background: var(--absen-live-soft);
+  border-bottom: 1px solid var(--absen-live-line);
+  color: var(--absen-live-muted);
+  padding: 0.8rem 0.75rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.absen-live-table tbody td {
+  padding: 0.85rem 0.75rem;
+  border-bottom: 1px solid var(--absen-live-line);
+  font-size: 0.85rem;
+  vertical-align: middle;
+}
+
+.absen-live-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dash-shell .absen-live-table tbody tr:hover {
+  transform: none;
+  background: var(--absen-live-soft);
+}
+
+.absen-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--absen-live-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.absen-time i {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.absen-guru {
+  display: block;
+  color: var(--absen-live-ink);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.absen-kelas {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.absen-mapel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.absen-mapel-name {
+  color: var(--absen-live-ink);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.absen-mapel-materi {
+  display: block;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.absen-live-table .badge {
+  padding: 0.26rem 0.55rem;
+  font-size: 0.71rem;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.absen-live-table .badge i {
+  font-size: 0.78rem;
+}
+
+.absen-badge-neutral {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.absen-attendance {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.absen-count {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  min-width: 2rem;
+  line-height: 1.15;
+}
+
+.absen-count strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.absen-count > span {
+  color: #64748b;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.absen-count-hadir strong {
+  color: #15803d;
+}
+
+.absen-count-izin strong {
+  color: #b45309;
+}
+
+.absen-count-alpha strong {
+  color: #b91c1c;
+}
+
+.absen-live-table .btn-sm {
+  min-height: 44px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.absen-photo-btn {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: #1e293b;
+}
+
+.absen-photo-btn:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.absen-analysis-btn {
+  white-space: nowrap;
+}
+
+.absen-photo-empty {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.absen-live-state-cell {
+  padding: 2rem 1rem !important;
+  border-bottom: 0 !important;
+  text-align: center;
+}
+
+.absen-live-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  color: var(--absen-live-muted);
+  font-size: 0.85rem;
+}
+
+.absen-live-state > i {
+  color: #64748b;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.absen-live-state strong {
+  color: var(--absen-live-ink);
+  font-size: 0.95rem;
+}
+
+.absen-live-state p {
+  max-width: 38ch;
+  margin: 0;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.absen-live-state .btn {
+  margin-top: 0.35rem;
+  min-height: 44px;
+}
+
+.absen-live-state-loading {
+  flex-direction: row;
+  gap: 0.6rem;
+}
+
+@media (max-width: 1340px) {
+  .absen-live-table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .absen-live-table {
+    display: block;
+    table-layout: auto;
+  }
+
+  .absen-live-table colgroup {
+    display: none;
+  }
+
+  .absen-live-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .absen-live-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+    gap: 0.8rem;
+    align-items: start;
+  }
+
+  .absen-live-table tbody tr:not(.absen-live-state-row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time . status"
+      "guru guru guru"
+      "kelas mapel mapel"
+      "attendance attendance attendance"
+      "foto . ai";
+    align-items: center;
+    gap: 0.55rem 0.65rem;
+    padding: 0.9rem;
+    border: 1px solid var(--absen-live-line);
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .dash-shell .absen-live-table tbody tr:not(.absen-live-state-row):hover {
+    transform: none;
+    background: #fff;
+    border-color: #cbd5e1;
+  }
+
+  .absen-live-table tbody tr:not(.absen-live-state-row) > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .absen-col-time {
+    grid-area: time;
+  }
+
+  .absen-col-guru {
+    grid-area: guru;
+  }
+
+  .absen-col-kelas {
+    grid-area: kelas;
+    justify-self: start;
+  }
+
+  .absen-col-mapel {
+    grid-area: mapel;
+  }
+
+  .absen-mapel-materi {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .absen-col-status {
+    grid-area: status;
+    justify-self: end;
+    text-align: right;
+  }
+
+  .absen-col-kehadiran {
+    grid-area: attendance;
+  }
+
+  .absen-col-foto {
+    grid-area: foto;
+    justify-self: start;
+  }
+
+  .absen-col-ai {
+    grid-area: ai;
+    justify-self: end;
+    text-align: right;
+  }
+
+  .absen-live-table tbody tr.absen-live-state-row {
+    display: block;
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 1px dashed var(--absen-live-line);
+    border-radius: 10px;
+    background: var(--absen-live-soft);
+  }
+
+  .absen-live-table tbody tr.absen-live-state-row:hover {
+    transform: none;
+    background: var(--absen-live-soft);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .absen-live-title {
+    align-items: flex-start;
+  }
+
+  .absen-live-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 1rem;
+  }
+
+  .absen-live-heading {
+    font-size: 1.05rem;
+  }
+
+  .absen-live-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.45rem;
+  }
+
+  .absen-live-actions .btn {
+    padding: 0.45rem 0.6rem;
+    font-size: 0.82rem;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .absen-live-table tbody tr:not(.absen-live-state-row) {
+    padding: 0.85rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .absen-live-actions .btn {
+    font-size: 0.78rem;
+    padding: 0.45rem 0.45rem;
+  }
+
+  .absen-attendance {
+    gap: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .absen-live-card .spinner-border {
+    animation: none;
   }
 }

@@ -17,6 +17,28 @@ ALTER TABLE jurnal ADD COLUMN IF NOT EXISTS menit_keterlambatan INT NOT NULL DEF
 ALTER TABLE jurnal ADD COLUMN IF NOT EXISTS catatan TEXT NULL DEFAULT NULL COMMENT 'Catatan kondisi kelas dari guru';
 ALTER TABLE jurnal ADD COLUMN IF NOT EXISTS ai_analisis LONGTEXT NULL DEFAULT NULL COMMENT 'Hasil analisis AI ADINDA JIM';
 
+-- 3b. Log setiap eksekusi analisis JIM per jurnal (skor kekayaan, mode, fallback, durasi)
+CREATE TABLE IF NOT EXISTS jurnal_analisis_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    jurnal_id INT NOT NULL,
+    skor_kekayaan INT NOT NULL DEFAULT 0,
+    level_kekayaan VARCHAR(16) NOT NULL DEFAULT 'rendah',
+    mode VARCHAR(32) NOT NULL DEFAULT 'pemandu_refleksi',
+    is_fallback TINYINT(1) NOT NULL DEFAULT 0,
+    fallback_reason VARCHAR(64) NULL,
+    sumber VARCHAR(160) NULL,
+    model_ai VARCHAR(80) NULL,
+    waktu_pemrosesan_ms INT NOT NULL DEFAULT 0,
+    pemicu VARCHAR(40) NOT NULL DEFAULT 'guru_analisis',
+    user_id INT NULL,
+    user_role VARCHAR(20) NULL,
+    createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_jim_log_jurnal (jurnal_id),
+    INDEX idx_jim_log_created (createdAt),
+    INDEX idx_jim_log_fallback (is_fallback)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 3. Buat tabel guru_kelas untuk relasi guru dengan kelas
 -- Tabel ini digunakan untuk auto-fill mata pelajaran berdasarkan kelas
 CREATE TABLE IF NOT EXISTS guru_kelas (

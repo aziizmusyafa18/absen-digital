@@ -1,20 +1,23 @@
-const http = require('http');
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
-const app = require('./backend/app');
 const { Siswa, Kelas } = require('./backend/models');
 
 async function testEndpoints() {
-    console.log('🧪 Menguji HTTP Endpoint API Deteksi Pola Presensi...\n');
+    console.log('🧪 Menguji Endpoint API Deteksi Pola Presensi...\n');
 
-    const server = http.createServer(app);
-    await new Promise(resolve => server.listen(0, resolve));
-    const port = server.address().port;
-    const baseUrl = `http://127.0.0.1:${port}`;
+    const baseUrl = process.env.TEST_API_BASE_URL;
+    if (!baseUrl) {
+        console.error('TEST_API_BASE_URL wajib diatur di environment (gunakan URL HTTPS).');
+        process.exit(1);
+    }
+
+    if (!process.env.JWT_SECRET) {
+        throw new Error('JWT_SECRET wajib diatur di environment untuk menjalankan test');
+    }
 
     const token = jwt.sign(
         { id: 1, role: 'admin', nama: 'Administrator' },
-        process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-this-in-production',
+        process.env.JWT_SECRET,
         { expiresIn: '1h' }
     );
 
@@ -23,55 +26,35 @@ async function testEndpoints() {
 
     if (!firstStudent || !firstClass) {
         console.error('Data kelas atau siswa tidak ada untuk pengujian');
-        server.close();
         process.exit(1);
     }
 
+    async function parseResponse(res) {
+        const text = await res.text();
+        try {
+            return { status: res.status, data: JSON.parse(text) };
+        } catch (e) {
+            return { status: res.status, data: text };
+        }
+    }
+
     async function getJson(path) {
-        return new Promise((resolve, reject) => {
-            http.get(`${baseUrl}${path}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            }, (res) => {
-                let body = '';
-                res.on('data', chunk => body += chunk);
-                res.on('end', () => {
-                    try {
-                        const parsed = JSON.parse(body);
-                        resolve({ status: res.statusCode, data: parsed });
-                    } catch (e) {
-                        resolve({ status: res.statusCode, body });
-                    }
-                });
-            }).on('error', reject);
+        const res = await fetch(`${baseUrl}${path}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
         });
+        return parseResponse(res);
     }
 
     async function postJson(path, payload) {
-        return new Promise((resolve, reject) => {
-            const dataStr = JSON.stringify(payload);
-            const req = http.request(`${baseUrl}${path}`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                    'Content-Length': Buffer.byteLength(dataStr)
-                }
-            }, (res) => {
-                let body = '';
-                res.on('data', chunk => body += chunk);
-                res.on('end', () => {
-                    try {
-                        const parsed = JSON.parse(body);
-                        resolve({ status: res.statusCode, data: parsed });
-                    } catch (e) {
-                        resolve({ status: res.statusCode, body });
-                    }
-                });
-            });
-            req.on('error', reject);
-            req.write(dataStr);
-            req.end();
+        const res = await fetch(`${baseUrl}${path}`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
         });
+        return parseResponse(res);
     }
 
     try {
@@ -111,12 +94,10 @@ async function testEndpoints() {
             throw new Error(`Gagal kirim WA (Status: ${resWa.status}): ${JSON.stringify(resWa.data)}`);
         }
 
-        console.log('\n🎉 Seluruh Pengujian HTTP Endpoint Berhasil!\n');
-        server.close();
+        console.log('\n🎉 Seluruh Pengujian Endpoint Berhasil!\n');
         process.exit(0);
     } catch (err) {
         console.error('❌ Gagal pengujian:', err.message);
-        server.close();
         process.exit(1);
     }
 }

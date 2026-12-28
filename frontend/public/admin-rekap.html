@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link href="css/style.css?v=3.1" rel="stylesheet">
+    <link href="css/style.css?v=3.2" rel="stylesheet">
     <style>
         .accordion-item { border: none; margin-bottom: 1rem; border-radius: var(--radius-lg) !important; overflow: hidden; box-shadow: var(--shadow-sm); }
         .accordion-button { background: var(--bg-surface) !important; padding: 1.25rem; font-weight: 700; border: 1px solid var(--border-color); border-radius: var(--radius-lg) !important; }
@@ -445,6 +445,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/purify.min.js"></script>
     <script src="js/auth-utils.js"></script>
     <script>
         const authSession = AuthUtils.requireAuth('admin', 'login.html') || { token: '', userData: {} };
@@ -751,12 +752,12 @@
                 filterPolaTabel();
 
             } catch (err) {
-                content.innerHTML = `
+                content.innerHTML = DOMPurify.sanitize(`
                     <div class="alert alert-danger p-4 rounded-4 shadow-sm text-center">
                         <i class="bi bi-exclamation-octagon-fill fs-1 text-danger mb-2"></i>
                         <h5 class="fw-bold">Gagal Menganalisis Pola Absensi</h5>
                         <p class="m-0">${err.message}</p>
-                    </div>`;
+                    </div>`, { ADD_ATTR: ['onclick'] });
             } finally {
                 if (btnSubmit) {
                     btnSubmit.disabled = false;
@@ -1064,7 +1065,7 @@
                         </div>
                     </div>`;
             });
-            content.innerHTML = html + '</div>';
+            content.innerHTML = DOMPurify.sanitize(html + '</div>', { ADD_ATTR: ['onclick'] });
         }
 
         async function loadRekapBulanan() {
@@ -1135,7 +1136,7 @@
                         </div>
                     </div>`;
             });
-            content.innerHTML = html + '</div>';
+            content.innerHTML = DOMPurify.sanitize(html + '</div>', { ADD_ATTR: ['onclick'] });
         }
 
         function exportExcel() {

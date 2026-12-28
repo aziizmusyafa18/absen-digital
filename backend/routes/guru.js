@@ -37,6 +37,7 @@ const {
   normalizePhoneNumber,
   getWaStatus,
 } = require("../utils/whatsapp");
+const { recordJurnalAnalysisLog } = require("../utils/jimAnalysisLogger");
 
 /**
  * Helper untuk memeriksa apakah guru memiliki akses ke kelas tertentu.
@@ -1101,6 +1102,14 @@ router.get("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
       console.warn("[JIM AI] Kolom ai_analisis belum ada di tabel atau gagal simpan:", saveErr.message);
     }
 
+    await recordJurnalAnalysisLog({
+      jurnalId: jurnal.id,
+      analysisResult,
+      pemicu: force ? 'guru_analisis_ulang' : 'guru_analisis',
+      userId: req.user.id,
+      userRole: req.user.role || 'guru'
+    });
+
     res.json({
       success: true,
       cached: false,
@@ -1142,6 +1151,14 @@ router.post("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
     } catch (saveErr) {
       console.warn("[JIM AI] Gagal menyimpan ai_analisis ke DB:", saveErr.message);
     }
+
+    await recordJurnalAnalysisLog({
+      jurnalId: jurnal.id,
+      analysisResult,
+      pemicu: 'guru_analisis_ulang',
+      userId: req.user.id,
+      userRole: req.user.role || 'guru'
+    });
 
     res.json({
       success: true,

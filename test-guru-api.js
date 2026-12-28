@@ -5,7 +5,7 @@
 
 const axios = require('axios');
 
-const API_BASE = 'http://localhost:3000/api';
+const API_BASE = process.env.TEST_API_BASE_URL;
 let authToken = null;
 let testGuruId = null;
 let testKelasId = null;
@@ -73,6 +73,15 @@ async function testEndpoint(name, method, url, data = null, expectSuccess = true
 }
 
 async function runTests() {
+  if (!process.env.TEST_API_BASE_URL) {
+    log('TEST_API_BASE_URL wajib diatur di environment (gunakan URL HTTPS).', 'red');
+    process.exit(1);
+  }
+  if (!process.env.TEST_GURU_PASSWORD) {
+    log('TEST_GURU_PASSWORD wajib diatur di environment.', 'red');
+    process.exit(1);
+  }
+
   log('\n' + '='.repeat(60), 'bold');
   log('ADINDA GURU PANEL - API INTEGRATION TEST', 'bold');
   log('='.repeat(60) + '\n', 'bold');
@@ -86,8 +95,8 @@ async function runTests() {
     'POST',
     '/auth/login',
     {
-      identifier: 'guru1@test.com', // Adjust this to match your test data
-      password: 'password123',
+      identifier: process.env.TEST_GURU_IDENTIFIER || 'guru1@test.com',
+      password: process.env.TEST_GURU_PASSWORD,
       role: 'guru',
     }
   );

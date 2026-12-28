@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link href="css/style.css?v=3.1" rel="stylesheet">
+    <link href="css/style.css?v=3.2" rel="stylesheet">
     <style>
         .hero-banner { background: var(--primary-gradient); padding: 4rem 1.5rem; color: #fff; text-align: center; border-radius: 0 0 40px 40px; margin-bottom: -40px; }
         .search-container { max-width: 600px; margin: 0 auto; background: var(--bg-surface); padding: 2rem; border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); border: 1px solid var(--border-color); }
@@ -213,6 +213,7 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/purify.min.js"></script>
     <script src="js/auth-utils.js"></script>
     <script>
         let searchTimeout;
@@ -259,13 +260,13 @@
             }
 
             const tbody = document.getElementById('attendanceTableBody');
-            tbody.innerHTML = data.riwayat.map(item => `
+            tbody.innerHTML = DOMPurify.sanitize(data.riwayat.map(item => `
                 <tr>
                     <td>${new Date(item.tanggal).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'})}</td>
                     <td class="small">${item.mapel}</td>
                     <td><span class="badge ${item.status === 'hadir' ? 'badge-success' : item.status === 'izin' ? 'badge-warning' : 'badge-danger'}">${item.status}</span></td>
                 </tr>
-            `).join('') || '<tr><td colspan="3" class="text-center p-4 opacity-50">Belum ada data</td></tr>';
+            `).join('') || '<tr><td colspan="3" class="text-center p-4 opacity-50">Belum ada data</td></tr>', { ADD_ATTR: ['onclick'] });
             
             toggleStates('data');
         }

@@ -14,7 +14,7 @@
         <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
         <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet">
     </noscript>
-    <link href="css/style.css?v=3.1" rel="stylesheet">
+    <link href="css/style.css?v=3.2" rel="stylesheet">
     <script>
         (function () {
             try {
@@ -599,35 +599,36 @@
                         </div>
                     </div>
 
-                    <div class="panel-surface">
-                        <div class="panel-head">
+                    <div class="panel-surface absen-history">
+                        <div class="panel-head absen-history-head">
                             <div>
-                                <h2 class="panel-title">Riwayat Absensi &amp; Jurnal Terkini</h2>
-                                <p class="panel-subtitle">Klik Analisis untuk membuka refleksi AI ADINDA JIM pada jurnal terkait.</p>
+                                <h2 class="panel-title">Riwayat Absensi &amp; Jurnal</h2>
+                                <p class="panel-subtitle">Catatan mengajar terbaru, lengkap dengan rekap kehadiran dan materi.</p>
                             </div>
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-riwayat" aria-label="Muat ulang riwayat absensi">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-riwayat" aria-label="Muat ulang riwayat absensi dan jurnal">
                                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                                 <span>Muat Ulang</span>
                             </button>
                         </div>
 
-                        <div id="riwayat-absen-state" class="d-none"></div>
-                        <div class="table-responsive" id="riwayat-absen-table-wrap">
-                            <table class="table-custom">
-                                <thead>
-                                    <tr>
-                                        <th>Tanggal &amp; Jam</th>
-                                        <th>Kelas</th>
-                                        <th>Mata Pelajaran</th>
-                                        <th class="text-center">H</th>
-                                        <th class="text-center">I</th>
-                                        <th class="text-center">A</th>
-                                        <th>Status Masuk</th>
-                                        <th class="text-center">Analisis Jurnal</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="riwayat-absen-tbody"></tbody>
-                            </table>
+                        <div class="absen-history-body">
+                            <p class="absen-results-meta d-none" id="riwayat-absen-meta" aria-live="polite"></p>
+                            <div id="riwayat-absen-state" class="d-none"></div>
+                            <div class="table-responsive" id="riwayat-absen-table-wrap">
+                                <table class="table-custom absen-history-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Waktu</th>
+                                            <th scope="col">Kelas &amp; Mapel</th>
+                                            <th scope="col">Materi Jurnal</th>
+                                            <th scope="col">Kehadiran</th>
+                                            <th scope="col">Status Masuk</th>
+                                            <th scope="col" class="text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="riwayat-absen-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -1229,8 +1230,9 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
+    <script src="js/purify.min.js" defer></script>
     <script src="js/auth-utils.js?v=2.8" defer></script>
-    <script src="js/guru-workspace.js?v=3.0" defer></script>
+    <script src="js/guru-workspace.js?v=3.1" defer></script>
     
     <script>
         // ========================================
@@ -1302,7 +1304,7 @@
             msgEl.className = 'chat-message ' + type;
 
             if (type === 'ai') {
-                msgEl.innerHTML = formatChatText(text);
+                msgEl.innerHTML = DOMPurify.sanitize(formatChatText(text), { ADD_ATTR: ['onclick'] });
 
                 if (Array.isArray(options) && options.length > 0) {
                     const optBox = document.createElement('div');

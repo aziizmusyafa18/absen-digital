@@ -10,6 +10,7 @@ const Jurusan = require('./Jurusan');
 const Nilai = require('./Nilai');
 const MataPelajaran = require('./MataPelajaran');
 const LogNotifikasi = require('./LogNotifikasi');
+const JurnalAnalisisLog = require('./JurnalAnalisisLog');
 
 // Define Associations
 // Kelas - Siswa (one-to-many)
@@ -31,6 +32,10 @@ Jurnal.belongsTo(Kelas, { foreignKey: 'kelas_id', as: 'Kelas' });
 // Jurnal - Absensi (one-to-many)
 Jurnal.hasMany(Absensi, { foreignKey: 'jurnal_id', onDelete: 'CASCADE' });
 Absensi.belongsTo(Jurnal, { foreignKey: 'jurnal_id' });
+
+// Jurnal - Log analisis JIM (one-to-many, tanpa FK agar aman di DB produksi)
+Jurnal.hasMany(JurnalAnalisisLog, { foreignKey: 'jurnal_id', as: 'AnalisisLog', constraints: false });
+JurnalAnalisisLog.belongsTo(Jurnal, { foreignKey: 'jurnal_id', as: 'Jurnal', constraints: false });
 
 // Siswa - Absensi (one-to-many)
 Siswa.hasMany(Absensi, { foreignKey: 'siswa_id', onDelete: 'CASCADE' });
@@ -83,5 +88,6 @@ module.exports = {
   Jurusan,
   Nilai,
   MataPelajaran,
-  LogNotifikasi
+  LogNotifikasi,
+  JurnalAnalisisLog
 };

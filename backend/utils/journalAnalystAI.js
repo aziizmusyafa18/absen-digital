@@ -356,12 +356,43 @@ function anonymizeStudentNames(text, studentNames = []) {
 }
 
 /**
+ * 2b. Metadata eksekusi JIM untuk pencatatan log (tidak ikut tersimpan di ai_analisis).
+ */
+function buildJimMeta(result, richness, startedAt, extra = {}) {
+    const r = (result && result.richness) || richness || {};
+    const skor = Number(r.skor);
+    return {
+        skor_kekayaan: Number.isFinite(skor) ? Math.max(0, Math.min(10, Math.round(skor))) : 0,
+        level_kekayaan: r.level || 'rendah',
+        mode: (result && result.mode) || (richness && richness.mode) || 'pemandu_refleksi',
+        is_fallback: Boolean(extra.isFallback),
+        fallback_reason: extra.fallbackReason || null,
+        sumber: result && result.source ? String(result.source).slice(0, 160) : null,
+        model_ai: extra.model ? String(extra.model).slice(0, 80) : null,
+        waktu_pemrosesan_ms: Math.max(0, Math.round(Date.now() - startedAt))
+    };
+}
+
+function attachJimMeta(result, meta) {
+    if (result && typeof result === 'object') {
+        Object.defineProperty(result, '__jimMeta', {
+            value: meta,
+            enumerable: false,
+            configurable: true,
+            writable: true
+        });
+    }
+    return result;
+}
+
+/**
  * 3. Analisis Jurnal menggunakan Gemini AI (dengan prompt adaptif JIM v1.0)
  * @param {Object} jurnal - Data jurnal { id, materi, mata_pelajaran, catatan, Kelas, Guru, Absensis, ... }
  * @param {Object} [options] - Opsi tambahan { studentNames, forceFallback }
  * @returns {Promise<Object>} Output analisis JSON terstruktur
  */
 async function analyzeJournalWithGemini(jurnal, options = {}) {
+    const startedAt = Date.now();
     const richness = evaluateJournalRichness(jurnal);
     const sanitizedCatatan = anonymizeStudentNames(jurnal.catatan || '', options.studentNames || []);
 
@@ -382,14 +413,19 @@ async function analyzeJournalWithGemini(jurnal, options = {}) {
     // Jika forceFallback atau tidak ada API Key, gunakan generator fallback yang terverifikasi
     const apiKey = process.env.GEMINI_API_KEY;
     if (options.forceFallback || !apiKey || apiKey === 'dummy_key') {
-        return generateFallbackAnalysis(jurnal, richness, sanitizedCatatan);
+        const fallbackResult = generateFallbackAnalysis(jurnal, richness, sanitizedCatatan);
+        return attachJimMeta(fallbackResult, buildJimMeta(fallbackResult, richness, startedAt, {
+            isFallback: true,
+            fallbackReason: options.forceFallback ? 'dipaksa_fallback' : 'api_key_tidak_tersedia'
+        }));
     }
 
     const cacheKey = `jim:${jurnal.id || 'preview'}:${richness.skor}:${sanitizedCatatan.length}`;
     if (!options.force && jurnal.id) {
         const cached = jimAnalysisCache.get(cacheKey);
         if (cached) {
-            return cached;
+            // Salinan tanpa metadata agar cache hit tidak tercatat sebagai eksekusi baru.
+            return { ...cached };
         }
     }
 
@@ -414,6 +450,7 @@ PETUNJUK PENTING:
 1. Pastikan memilih Mode yang tepat (${richness.mode}) sesuai level kekayaan ${richness.level.toUpperCase()}.
 2. Kembalikan HANYA format JSON valid tanpa tag markdown selain \`\`\`json jika perlu. Jangan sertakan teks lain di luar JSON.`;
 
+    let fallbackReason = 'respons_tidak_valid';
     try {
         const { text: responseText, model: modelName } = await generateGeminiText(userPrompt, {
             systemInstruction: SYSTEM_PROMPT_JIM,
@@ -430,15 +467,22 @@ PETUNJUK PENTING:
                 ...parsed
             };
             if (jurnal.id) jimAnalysisCache.set(cacheKey, finalResult, 10 * 60 * 1000);
-            return finalResult;
+            return attachJimMeta(finalResult, buildJimMeta(finalResult, richness, startedAt, {
+                isFallback: false,
+                model: modelName
+            }));
         }
     } catch (err) {
+        fallbackReason = 'gemini_error';
         console.warn(`[JIM AI] Panggilan Gemini gagal (${err?.message}). Menggunakan generator fallback berbasis aturan.`);
     }
 
     const fallbackResult = generateFallbackAnalysis(jurnal, richness, sanitizedCatatan);
     if (jurnal.id) jimAnalysisCache.set(cacheKey, fallbackResult, 2 * 60 * 1000);
-    return fallbackResult;
+    return attachJimMeta(fallbackResult, buildJimMeta(fallbackResult, richness, startedAt, {
+        isFallback: true,
+        fallbackReason
+    }));
 }
 
 /**

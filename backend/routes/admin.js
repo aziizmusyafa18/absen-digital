@@ -1,8 +1,9 @@
 const express = require('express');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
-const { Jurnal, Absensi, Siswa, Kelas, Guru, OrangTua, sequelize } = require('../models');
+const { Jurnal, Absensi, Siswa, Kelas, Guru, OrangTua, JurnalAnalisisLog, sequelize } = require('../models');
 const { getWaStatus, logoutWa, refreshQr } = require('../utils/whatsapp');
 const { generateGeminiText } = require('../utils/aiClient');
+const { recordJurnalAnalysisLog } = require('../utils/jimAnalysisLogger');
 const { Op } = require('sequelize');
 const router = express.Router();
 
@@ -476,7 +477,7 @@ router.get('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) =
     }
 
     const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
-    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames, force });
 
     try {
       jurnal.ai_analisis = analysisResult;
@@ -484,6 +485,14 @@ router.get('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) =
     } catch (saveErr) {
       console.warn('[JIM Admin] Gagal menyimpan ai_analisis:', saveErr.message);
     }
+
+    await recordJurnalAnalysisLog({
+      jurnalId: jurnal.id,
+      analysisResult,
+      pemicu: force ? 'admin_analisis_ulang' : 'admin_analisis',
+      userId: req.user.id,
+      userRole: req.user.role || 'admin'
+    });
 
     res.json({
       success: true,
@@ -525,7 +534,7 @@ router.post('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) 
     }
 
     const studentNames = (jurnal.Absensis || []).map(a => a.Siswa ? a.Siswa.nama : null).filter(Boolean);
-    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames });
+    const analysisResult = await analyzeJournalWithGemini(jurnal, { studentNames, force: true });
 
     try {
       jurnal.ai_analisis = analysisResult;
@@ -534,6 +543,14 @@ router.post('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) 
       console.warn('[JIM Admin] Gagal menyimpan ai_analisis:', saveErr.message);
     }
 
+    await recordJurnalAnalysisLog({
+      jurnalId: jurnal.id,
+      analysisResult,
+      pemicu: 'admin_analisis_ulang',
+      userId: req.user.id,
+      userRole: req.user.role || 'admin'
+    });
+
     res.json({
       success: true,
       data: analysisResult
@@ -541,6 +558,79 @@ router.post('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) 
   } catch (error) {
     console.error('[JIM Admin Re-Analisis Error]:', error);
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// GET: Log Sistem Analisis Jurnal (JIM)
+router.get('/jurnal-analisis-log', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const limitRaw = parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 50;
+    const offsetRaw = parseInt(req.query.offset, 10);
+    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
+
+    const where = {};
+    const jurnalId = Number(req.query.jurnal_id);
+    if (req.query.jurnal_id && Number.isFinite(jurnalId)) where.jurnal_id = jurnalId;
+    if (req.query.mode) where.mode = String(req.query.mode);
+    if (req.query.level) where.level_kekayaan = String(req.query.level);
+    if (req.query.pemicu) where.pemicu = String(req.query.pemicu);
+    if (req.query.fallback !== undefined && req.query.fallback !== '') {
+      const raw = String(req.query.fallback).toLowerCase();
+      if (['true', '1', 'ya', 'yes'].includes(raw)) where.is_fallback = true;
+      else if (['false', '0', 'tidak', 'no'].includes(raw)) where.is_fallback = false;
+    }
+
+    const fallbackCountQuery = where.is_fallback === false
+      ? Promise.resolve(0)
+      : JurnalAnalisisLog.count({ where: { ...where, is_fallback: true } });
+
+    const [rows, total, fallbackTotal, avgRow, totalKeseluruhan] = await Promise.all([
+      JurnalAnalisisLog.findAll({
+        where,
+        order: [['createdAt', 'DESC'], ['id', 'DESC']],
+        limit,
+        offset,
+        include: [{
+          model: Jurnal,
+          as: 'Jurnal',
+          attributes: ['id', 'materi', 'mata_pelajaran', 'tanggal', 'guru_id', 'kelas_id'],
+          include: [
+            { model: Kelas, as: 'Kelas', attributes: ['nama'] },
+            { model: Guru, as: 'Guru', attributes: ['nama'] }
+          ]
+        }]
+      }),
+      JurnalAnalisisLog.count({ where }),
+      fallbackCountQuery,
+      JurnalAnalisisLog.findOne({
+        where,
+        attributes: [[sequelize.fn('AVG', sequelize.col('waktu_pemrosesan_ms')), 'rata_rata']],
+        raw: true
+      }),
+      JurnalAnalisisLog.count()
+    ]);
+
+    const rataRataRaw = avgRow ? Number(avgRow.rata_rata) : 0;
+    const rataRata = Number.isFinite(rataRataRaw) ? Math.round(rataRataRaw) : 0;
+
+    res.json({
+      success: true,
+      total,
+      total_keseluruhan: totalKeseluruhan,
+      limit,
+      offset,
+      ringkasan: {
+        total,
+        sukses: Math.max(0, total - fallbackTotal),
+        fallback: fallbackTotal,
+        rata_rata_waktu_ms: rataRata
+      },
+      data: rows
+    });
+  } catch (error) {
+    console.error('[JIM Log List Error]:', error);
+    res.status(500).json({ success: false, error: 'Gagal memuat log analisis jurnal: ' + error.message });
   }
 });
 

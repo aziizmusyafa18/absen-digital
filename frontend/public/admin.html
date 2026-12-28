@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link href="css/style.css?v=3.1" rel="stylesheet">
+    <link href="css/style.css?v=3.4" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
     <script src="js/tab-sync.js"></script>
     <style>
@@ -345,49 +345,67 @@
                 </div>
 
                 <!-- 3. Real-time Attendance Activity -->
-                <div class="card mb-4 page-reveal reveal-6">
-                    <div class="card-header border-0 bg-transparent">
-                        <div class="card-title mb-0">
-                            <i class="bi bi-broadcast text-danger me-1"></i>
-                            Aktivitas Absensi Real-time
+                <div class="card mb-4 page-reveal reveal-6 absen-live-card">
+                    <div class="absen-live-head">
+                        <div class="absen-live-title">
+                            <span class="absen-live-icon" aria-hidden="true"><i class="bi bi-broadcast"></i></span>
+                            <div>
+                                <div class="absen-live-heading">Aktivitas Absensi Real-time</div>
+                                <p class="absen-live-meta" id="absen-live-meta">Memuat aktivitas absensi hari ini...</p>
+                            </div>
                         </div>
-                        <div class="d-flex gap-2 flex-wrap">
+                        <div class="absen-live-actions">
                             <button class="btn btn-outline-primary btn-sm" onclick="showCurriculumPedagogicOverview()">
-                                <i class="bi bi-cpu-fill me-1"></i> Insight Jurnal (JIM)
+                                <i class="bi bi-cpu-fill" aria-hidden="true"></i> Insight Jurnal (JIM)
+                            </button>
+                            <button class="btn btn-outline-primary btn-sm jim-log-trigger" onclick="openJurnalLogModal()">
+                                <i class="bi bi-journal-code" aria-hidden="true"></i> Log Analisis JIM
                             </button>
                             <button class="btn btn-outline btn-sm" id="btn-enable-late-sound" onclick="enableLateSound()">
-                                <i class="bi bi-volume-up"></i> Aktifkan Suara
+                                <i class="bi bi-volume-up" aria-hidden="true"></i> Aktifkan Suara
                             </button>
-                            <button class="btn btn-outline btn-sm" id="btn-refresh-dashboard" onclick="loadDashboard()">
-                                <i class="bi bi-arrow-clockwise"></i> Refresh
+                            <button class="btn btn-primary btn-sm" id="btn-refresh-dashboard" onclick="loadDashboard()">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
                             </button>
                         </div>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table-custom" id="absen-table">
-                            <thead>
-                                <tr>
-                                    <th>Waktu</th>
-                                    <th>Guru</th>
-                                    <th>Kelas</th>
-                                    <th>Mata Pelajaran</th>
-                                    <th>Status</th>
-                                    <th class="text-center">Hadir</th>
-                                    <th class="text-center">Izin</th>
-                                    <th class="text-center">Alpha</th>
-                                    <th>Foto</th>
-                                    <th class="text-center">Analisis AI</th>
-                                </tr>
-                            </thead>
-                            <tbody id="absen-tbody">
-                                <tr>
-                                    <td colspan="10" class="text-center p-5 text-muted">
-                                        <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                                        Memuat data absensi...
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div class="absen-live-body">
+                        <div class="table-responsive absen-live-table-wrap">
+                            <table class="table-custom absen-live-table" id="absen-table" aria-label="Aktivitas absensi real-time hari ini">
+                                <colgroup>
+                                    <col style="width: 8%;">
+                                    <col style="width: 17%;">
+                                    <col style="width: 10%;">
+                                    <col style="width: 14%;">
+                                    <col style="width: 15%;">
+                                    <col style="width: 18%;">
+                                    <col style="width: 7%;">
+                                    <col style="width: 11%;">
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Waktu</th>
+                                        <th scope="col">Guru</th>
+                                        <th scope="col">Kelas</th>
+                                        <th scope="col">Mata Pelajaran</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Kehadiran Siswa</th>
+                                        <th scope="col">Foto</th>
+                                        <th scope="col" class="text-center">Analisis AI</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="absen-tbody">
+                                    <tr class="absen-live-state-row">
+                                        <td colspan="8" class="absen-live-state-cell">
+                                            <div class="absen-live-state absen-live-state-loading">
+                                                <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+                                                <span>Memuat aktivitas absensi hari ini...</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 
@@ -755,6 +773,115 @@
         </div>
     </div>
 
+    <!-- Modal Log Analisis Jurnal (JIM) -->
+    <div class="modal fade" id="modalJurnalLog" tabindex="-1" aria-labelledby="jurnal-log-title" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-lg);">
+                <div class="modal-header border-0 pb-2 bg-light">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-primary">ADINDA JIM v1.0</span>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">LOG SISTEM</span>
+                        </div>
+                        <h4 class="fw-bold m-0 mt-1" id="jurnal-log-title"><i class="bi bi-journal-code me-2 text-primary" aria-hidden="true"></i>Log Analisis Jurnal</h4>
+                        <small class="text-muted">Setiap eksekusi analisis tercatat: skor kekayaan, mode, status fallback, dan waktu pemrosesan.</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup log analisis jurnal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 border rounded bg-light text-center h-100">
+                                <div class="text-muted small fw-semibold">Total eksekusi</div>
+                                <h4 class="fw-bold text-dark m-0" id="jim-log-total">0</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 border rounded bg-light text-center h-100">
+                                <div class="text-muted small fw-semibold">Gemini AI</div>
+                                <h4 class="fw-bold text-success m-0" id="jim-log-sukses">0</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 border rounded bg-light text-center h-100">
+                                <div class="text-muted small fw-semibold">Fallback</div>
+                                <h4 class="fw-bold text-warning-emphasis m-0" id="jim-log-fallback">0</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 border rounded bg-light text-center h-100">
+                                <div class="text-muted small fw-semibold">Rata-rata durasi</div>
+                                <h4 class="fw-bold text-primary m-0" id="jim-log-avg">0 ms</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 flex-wrap align-items-end mb-3">
+                        <div>
+                            <label for="jim-log-filter-mode" class="form-label small fw-semibold mb-1">Mode</label>
+                            <select id="jim-log-filter-mode" class="form-select form-select-sm" onchange="applyJurnalLogFilter()">
+                                <option value="">Semua mode</option>
+                                <option value="pemandu_refleksi">Mode A: Pemandu Refleksi</option>
+                                <option value="analisis_terbatas">Mode B: Analisis Terbatas</option>
+                                <option value="analisis_substantif">Mode C: Analisis Substantif</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="jim-log-filter-status" class="form-label small fw-semibold mb-1">Status</label>
+                            <select id="jim-log-filter-status" class="form-select form-select-sm" onchange="applyJurnalLogFilter()">
+                                <option value="">Semua status</option>
+                                <option value="false">Gemini AI (sukses)</option>
+                                <option value="true">Fallback deterministik</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="loadJurnalAnalisisLog()">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Muat Ulang
+                        </button>
+                        <span class="text-muted small ms-md-auto" id="jim-log-meta" aria-live="polite"></span>
+                    </div>
+
+                    <div id="jim-log-state" class="text-center py-4 text-muted d-none" aria-live="polite"></div>
+                    <div class="table-responsive" id="jim-log-table-wrap">
+                        <table class="table-custom jim-log-table mb-0">
+                            <colgroup>
+                                <col style="width: 19%;">
+                                <col style="width: 26%;">
+                                <col style="width: 10%;">
+                                <col style="width: 17%;">
+                                <col style="width: 18%;">
+                                <col style="width: 10%;">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Waktu</th>
+                                    <th scope="col">Jurnal</th>
+                                    <th scope="col" class="text-center">Skor</th>
+                                    <th scope="col">Mode</th>
+                                    <th scope="col">Status / Sumber</th>
+                                    <th scope="col" class="text-end">Durasi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="jim-log-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center gap-2 mt-3 d-none" id="jim-log-pager">
+                        <button type="button" class="btn btn-outline btn-sm" id="jim-log-prev" onclick="changeJurnalLogPage(-1)">
+                            <i class="bi bi-chevron-left me-1" aria-hidden="true"></i>Sebelumnya
+                        </button>
+                        <span class="small text-muted" id="jim-log-page-info"></span>
+                        <button type="button" class="btn btn-outline btn-sm" id="jim-log-next" onclick="changeJurnalLogPage(1)">
+                            Berikutnya<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 d-flex justify-content-between flex-wrap gap-2">
+                    <small class="text-muted">Sumber data: tabel <code>jurnal_analisis_log</code>.</small>
+                    <button type="button" class="btn btn-outline btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3">
         <div id="notification" class="toast border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true" style="border-radius: var(--radius-md);">
@@ -767,6 +894,7 @@
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/purify.min.js"></script>
     <script src="js/auth-utils.js"></script>
 
     <script>
@@ -919,6 +1047,10 @@
         const socket = io();
         socket.emit('join-role', { role: 'admin', userId: userData.id });
         let lateSoundEnabled = false;
+        let absenLoadedOnce = false;
+        let absenLastUpdated = '';
+        let dashboardLoading = false;
+        let dashboardReloadQueued = false;
 
         function speakLateAlert() {
             if (!lateSoundEnabled || !('speechSynthesis' in window)) return;
@@ -935,7 +1067,7 @@
             }
             lateSoundEnabled = true;
             const button = document.getElementById('btn-enable-late-sound');
-            button.innerHTML = '<i class="bi bi-volume-up-fill"></i> Suara Aktif';
+            button.innerHTML = '<i class="bi bi-volume-up-fill" aria-hidden="true"></i> Suara Aktif';
             button.classList.remove('btn-outline');
             button.classList.add('btn-success');
 
@@ -958,79 +1090,257 @@
             } else {
                 showNotification(`Guru ${data.guru_name} mengabsen kelas ${data.kelas_name}`, 'success');
             }
-            addAbsenToTable(data);
-            updateStats(data);
+            loadDashboard();
         });
 
         loadDashboard();
-
-        function updateDashboard(data) {
-            document.getElementById('total-jurnal').textContent = data.statistik.total_jurnal || 0;
-            document.getElementById('total-siswa-hadir').textContent = data.statistik.total_siswa_hadir || 0;
-
-            const tbody = document.getElementById('absen-tbody');
-            tbody.innerHTML = '';
-
-            if (!data.jurnal_hari_ini || data.jurnal_hari_ini.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="text-center p-5 text-muted">Belum ada absen hari ini</td></tr>`;
-                return;
-            }
-
-            data.jurnal_hari_ini.forEach(jurnal => {
-                const hadir = jurnal.Absensis ? jurnal.Absensis.filter(a => a.status === 'hadir').length : 0;
-                const izin = jurnal.Absensis ? jurnal.Absensis.filter(a => a.status === 'izin').length : 0;
-                const alpha = jurnal.Absensis ? jurnal.Absensis.filter(a => a.status === 'tanpa_ket').length : 0;
-                const guruData = jurnal.Guru;
-                const waktu = jurnal.jam_mulai ? jurnal.jam_mulai.slice(0, 5) : (jurnal.createdAt ? new Date(jurnal.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-');
-                
-                const statusBadge = getStatusBadge(jurnal, guruData);
-                
-                const fotoBtn = jurnal.foto_kegiatan ? 
-                    `<button class="btn btn-outline btn-sm py-1 px-2" onclick='showPhotoModal("${jurnal.foto_kegiatan}")'><i class="bi bi-camera"></i> Foto</button>` : '-';
-
-                const aiBtn = `<button class="btn btn-outline-primary btn-sm py-1 px-2" style="font-size:0.78rem;" onclick="showAdminJournalAnalysis(${jurnal.id})" title="Analisis Jurnal JIM AI"><i class="bi bi-cpu-fill me-1"></i>Analisis</button>`;
-
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td class="fw-medium">${waktu}</td>
-                    <td>${guruData ? guruData.nama : 'N/A'}</td>
-                    <td><span class="badge badge-info">${jurnal.Kelas ? jurnal.Kelas.nama : 'N/A'}</span></td>
-                    <td>${jurnal.mata_pelajaran}</td>
-                    <td>${statusBadge}</td>
-                    <td class="text-center fw-bold text-success">${hadir}</td>
-                    <td class="text-center fw-bold text-warning">${izin}</td>
-                    <td class="text-center fw-bold text-danger">${alpha}</td>
-                    <td>${fotoBtn}</td>
-                    <td class="text-center">${aiBtn}</td>
-                `;
-                tbody.appendChild(row);
-            });
-        }
-
-        function getStatusBadge(jurnal, guruData) {
-            let terlambat = jurnal.status_masuk === 'terlambat';
-            if (jurnal.status_masuk == null) {
-                if (!guruData?.jam_mulai || !jurnal.jam_mulai) {
-                    return '<span class="badge badge-info">-</span>';
-                }
-                const [wajibJam, wajibMenit] = guruData.jam_mulai.split(':').map(Number);
-                const [absenJam, absenMenit] = jurnal.jam_mulai.split(':').map(Number);
-                terlambat = (absenJam * 60 + absenMenit) - (wajibJam * 60 + wajibMenit) > 10;
-            }
-            if (terlambat) {
-                const menit = Number(jurnal.menit_keterlambatan) || 0;
-                return `<span class="badge badge-danger">Terlambat${menit ? ` ${menit} menit` : ''}</span>`;
-            }
-            return '<span class="badge badge-success">Tepat Waktu</span>';
-        }
 
         // Global Chart instances
         let trendChartInstance = null;
         let donutChartInstance = null;
 
+        function createAbsenEl(tag, className, text) {
+            const el = document.createElement(tag);
+            if (className) el.className = className;
+            if (text !== undefined && text !== null) el.textContent = text;
+            return el;
+        }
+
+        function absenIcon(className) {
+            const icon = createAbsenEl('i', className);
+            icon.setAttribute('aria-hidden', 'true');
+            return icon;
+        }
+
+        function sanitizeTableRows(html) {
+            const clean = DOMPurify.sanitize('<table><tbody>' + html + '</tbody></table>', { WHOLE_DOCUMENT: true, ADD_ATTR: ['onclick'] });
+            const doc = new DOMParser().parseFromString(clean, 'text/html');
+            const body = doc.querySelector('tbody');
+            return body ? body.innerHTML : '';
+        }
+
+        function formatAbsenTime(jurnal) {
+            const raw = jurnal && jurnal.jam_mulai ? String(jurnal.jam_mulai).trim() : '';
+            const match = raw.match(/^(\d{1,2}):(\d{2})/);
+            if (match) return match[1].padStart(2, '0') + '.' + match[2];
+            if (jurnal && jurnal.createdAt) {
+                const date = new Date(jurnal.createdAt);
+                if (!Number.isNaN(date.getTime())) {
+                    return date.toLocaleTimeString('id-ID', {
+                        timeZone: 'Asia/Jakarta',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            }
+            return '-';
+        }
+
+        function countAbsensi(jurnal) {
+            const list = Array.isArray(jurnal.Absensis)
+                ? jurnal.Absensis
+                : (Array.isArray(jurnal.Absensi) ? jurnal.Absensi : []);
+            let hadir = 0;
+            let izinSakit = 0;
+            let alpha = 0;
+            list.forEach(item => {
+                if (item.status === 'hadir') hadir += 1;
+                else if (item.status === 'izin' || item.status === 'sakit') izinSakit += 1;
+                else if (item.status === 'tanpa_ket') alpha += 1;
+            });
+            return { hadir: hadir, izinSakit: izinSakit, alpha: alpha };
+        }
+
+        function getAbsenStatus(jurnal, guruData) {
+            let terlambat = jurnal.status_masuk === 'terlambat';
+            if (jurnal.status_masuk == null) {
+                if (!guruData || !guruData.jam_mulai || !jurnal.jam_mulai) {
+                    return { label: 'Tidak diketahui', tone: 'neutral', icon: 'bi-question-circle' };
+                }
+                const [wajibJam, wajibMenit] = String(guruData.jam_mulai).split(':').map(Number);
+                const [absenJam, absenMenit] = String(jurnal.jam_mulai).split(':').map(Number);
+                if ([wajibJam, wajibMenit, absenJam, absenMenit].some(Number.isNaN)) {
+                    return { label: 'Tidak diketahui', tone: 'neutral', icon: 'bi-question-circle' };
+                }
+                terlambat = (absenJam * 60 + absenMenit) - (wajibJam * 60 + wajibMenit) > 10;
+            }
+            if (terlambat) {
+                const menit = Number(jurnal.menit_keterlambatan) || 0;
+                return {
+                    label: 'Terlambat' + (menit > 0 ? ' ' + menit + ' mnt' : ''),
+                    tone: 'danger',
+                    icon: 'bi-clock-history'
+                };
+            }
+            return { label: 'Tepat Waktu', tone: 'success', icon: 'bi-check2-circle' };
+        }
+
+        function buildAbsenRow(jurnal) {
+            const tr = document.createElement('tr');
+            const guruData = jurnal.Guru || null;
+            const className = jurnal.Kelas && jurnal.Kelas.nama ? jurnal.Kelas.nama : 'Kelas belum tersedia';
+            const guruName = guruData && guruData.nama ? guruData.nama : 'Nama guru belum tersedia';
+            const mapelName = jurnal.mata_pelajaran || (guruData && guruData.mapel) || 'Mata pelajaran belum tersedia';
+
+            const tdTime = createAbsenEl('td', 'absen-col-time');
+            const waktu = formatAbsenTime(jurnal);
+            const timeWrap = createAbsenEl('span', 'absen-time');
+            timeWrap.setAttribute('aria-label', 'Pukul ' + waktu + ' WIB');
+            timeWrap.append(absenIcon('bi bi-clock'), createAbsenEl('span', null, waktu));
+            tdTime.appendChild(timeWrap);
+
+            const tdGuru = createAbsenEl('td', 'absen-col-guru');
+            tdGuru.appendChild(createAbsenEl('span', 'absen-guru', guruName));
+
+            const tdKelas = createAbsenEl('td', 'absen-col-kelas');
+            tdKelas.appendChild(createAbsenEl('span', 'absen-kelas', className));
+
+            const tdMapel = createAbsenEl('td', 'absen-col-mapel');
+            const mapelWrap = createAbsenEl('div', 'absen-mapel');
+            mapelWrap.appendChild(createAbsenEl('span', 'absen-mapel-name', mapelName));
+            if (jurnal.materi) {
+                const materiEl = createAbsenEl('span', 'absen-mapel-materi', jurnal.materi);
+                materiEl.title = jurnal.materi;
+                mapelWrap.appendChild(materiEl);
+            }
+            tdMapel.appendChild(mapelWrap);
+
+            const tdStatus = createAbsenEl('td', 'absen-col-status');
+            const status = getAbsenStatus(jurnal, guruData);
+            const badgeClass = status.tone === 'success'
+                ? 'badge badge-success'
+                : (status.tone === 'danger' ? 'badge badge-danger' : 'badge absen-badge-neutral');
+            const statusBadge = createAbsenEl('span', badgeClass);
+            statusBadge.append(absenIcon('bi ' + status.icon), createAbsenEl('span', null, status.label));
+            tdStatus.appendChild(statusBadge);
+
+            const tdKehadiran = createAbsenEl('td', 'absen-col-kehadiran');
+            const counts = countAbsensi(jurnal);
+            const attendance = createAbsenEl('div', 'absen-attendance');
+            attendance.setAttribute('role', 'group');
+            attendance.setAttribute('aria-label', 'Hadir ' + counts.hadir + ', izin atau sakit ' + counts.izinSakit + ', alpha ' + counts.alpha);
+            [
+                { key: 'hadir', label: 'Hadir', value: counts.hadir },
+                { key: 'izin', label: 'Izin/Sakit', value: counts.izinSakit },
+                { key: 'alpha', label: 'Alpha', value: counts.alpha }
+            ].forEach(item => {
+                const box = createAbsenEl('span', 'absen-count absen-count-' + item.key);
+                box.setAttribute('aria-hidden', 'true');
+                box.appendChild(createAbsenEl('strong', null, String(item.value)));
+                box.appendChild(createAbsenEl('span', null, item.label));
+                attendance.appendChild(box);
+            });
+            tdKehadiran.appendChild(attendance);
+
+            const tdFoto = createAbsenEl('td', 'absen-col-foto');
+            if (jurnal.foto_kegiatan) {
+                const photoBtn = createAbsenEl('button', 'btn btn-outline btn-sm absen-photo-btn');
+                photoBtn.type = 'button';
+                photoBtn.setAttribute('aria-label', 'Lihat foto kegiatan ' + guruName);
+                photoBtn.append(absenIcon('bi bi-image'), createAbsenEl('span', null, 'Lihat'));
+                photoBtn.addEventListener('click', () => showPhotoModal(jurnal.foto_kegiatan));
+                tdFoto.appendChild(photoBtn);
+            } else {
+                tdFoto.appendChild(createAbsenEl('span', 'absen-photo-empty', 'Tidak ada'));
+            }
+
+            const tdAi = createAbsenEl('td', 'absen-col-ai text-center');
+            const aiBtn = createAbsenEl('button', 'btn btn-outline-primary btn-sm absen-analysis-btn');
+            aiBtn.type = 'button';
+            aiBtn.setAttribute('aria-label', 'Analisis AI jurnal ' + mapelName + ' kelas ' + className);
+            aiBtn.append(absenIcon('bi bi-cpu-fill'), createAbsenEl('span', null, 'Analisis AI'));
+            aiBtn.addEventListener('click', () => showAdminJournalAnalysis(jurnal.id));
+            tdAi.appendChild(aiBtn);
+
+            tr.append(tdTime, tdGuru, tdKelas, tdMapel, tdStatus, tdKehadiran, tdFoto, tdAi);
+            return tr;
+        }
+
+        function buildAbsenStateRow(kind) {
+            const tr = createAbsenEl('tr', 'absen-live-state-row');
+            const td = createAbsenEl('td', 'absen-live-state-cell');
+            td.colSpan = 8;
+            const box = createAbsenEl('div', kind === 'loading' ? 'absen-live-state absen-live-state-loading' : 'absen-live-state');
+            if (kind === 'loading') {
+                const spinner = createAbsenEl('span', 'spinner-border spinner-border-sm text-primary');
+                spinner.setAttribute('aria-hidden', 'true');
+                box.append(spinner, createAbsenEl('span', null, 'Memuat aktivitas absensi hari ini...'));
+            } else if (kind === 'empty') {
+                box.appendChild(absenIcon('bi bi-inbox'));
+                box.appendChild(createAbsenEl('strong', null, 'Belum ada aktivitas absensi hari ini'));
+                box.appendChild(createAbsenEl('p', null, 'Absensi guru yang masuk akan muncul di sini secara otomatis.'));
+            } else {
+                box.appendChild(absenIcon('bi bi-exclamation-triangle'));
+                box.appendChild(createAbsenEl('strong', null, 'Gagal memuat aktivitas absensi'));
+                box.appendChild(createAbsenEl('p', null, 'Periksa koneksi lalu coba lagi.'));
+                const retryBtn = createAbsenEl('button', 'btn btn-outline-primary btn-sm');
+                retryBtn.type = 'button';
+                retryBtn.append(absenIcon('bi bi-arrow-clockwise'), createAbsenEl('span', null, 'Coba Lagi'));
+                retryBtn.addEventListener('click', () => loadDashboard());
+                box.appendChild(retryBtn);
+            }
+            td.appendChild(box);
+            tr.appendChild(td);
+            return tr;
+        }
+
+        function renderAbsenTable(jurnals) {
+            const tbody = document.getElementById('absen-tbody');
+            if (!tbody) return;
+            tbody.replaceChildren();
+            if (jurnals.length === 0) {
+                tbody.appendChild(buildAbsenStateRow('empty'));
+                return;
+            }
+            const fragment = document.createDocumentFragment();
+            jurnals.forEach(jurnal => fragment.appendChild(buildAbsenRow(jurnal)));
+            tbody.appendChild(fragment);
+        }
+
+        function setAbsenTableBusy(isBusy) {
+            const table = document.getElementById('absen-table');
+            if (table) table.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+        }
+
+        function updateAbsenLiveMeta(state, count) {
+            const meta = document.getElementById('absen-live-meta');
+            if (!meta) return;
+            if (state === 'loading') {
+                meta.textContent = 'Memuat aktivitas absensi hari ini...';
+                return;
+            }
+            if (state === 'error') {
+                meta.textContent = absenLoadedOnce && absenLastUpdated
+                    ? 'Gagal memperbarui. Menampilkan data pukul ' + absenLastUpdated + ' WIB'
+                    : 'Gagal memuat data terbaru.';
+                return;
+            }
+            absenLastUpdated = new Date().toLocaleTimeString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                hour: '2-digit',
+                minute: '2-digit'
+            }).replace(/:/g, '.');
+            if (!count) {
+                meta.textContent = 'Belum ada sesi tercatat hari ini. Diperbarui ' + absenLastUpdated + ' WIB';
+                return;
+            }
+            meta.textContent = count + ' sesi tercatat hari ini. Diperbarui ' + absenLastUpdated + ' WIB';
+        }
+
         async function loadDashboard() {
+            if (dashboardLoading) {
+                dashboardReloadQueued = true;
+                return;
+            }
+            dashboardLoading = true;
+            if (!absenLoadedOnce) updateAbsenLiveMeta('loading');
+            setAbsenTableBusy(true);
             const btn = document.getElementById('btn-refresh-dashboard');
-            if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memuat...'; }
+            if (btn) {
+                btn.disabled = true;
+                btn.setAttribute('aria-busy', 'true');
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memuat...';
+            }
             try {
                 const res = await fetch('/api/admin/dashboard', {
                     headers: { 'Authorization': 'Bearer ' + token }
@@ -1039,9 +1349,9 @@
                     AuthUtils.redirectToLogin('login.html');
                     return;
                 }
+                if (!res.ok) throw new Error('Server mengembalikan status ' + res.status);
                 const data = await res.json();
 
-                // Update Stats
                 document.getElementById('total-jurnal').textContent = data.statistik?.total_jurnal || 0;
                 document.getElementById('total-siswa-hadir').textContent = data.statistik?.total_siswa_hadir || 0;
                 if (data.statistik?.total_guru !== undefined) {
@@ -1051,58 +1361,34 @@
                     document.getElementById('total-siswa').textContent = data.statistik.total_siswa;
                 }
 
-                // Render Jurnal Table
-                const tbody = document.getElementById('absen-tbody');
-                const jurnals = data.jurnal_hari_ini || [];
+                const jurnals = Array.isArray(data.jurnal_hari_ini) ? data.jurnal_hari_ini : [];
+                renderAbsenTable(jurnals);
+                absenLoadedOnce = true;
+                updateAbsenLiveMeta('ready', jurnals.length);
 
-                if (jurnals.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="10" class="text-center p-5 text-muted"><i class="bi bi-inbox fs-1 d-block mb-2"></i>Belum ada aktivitas absensi tercatat hari ini.</td></tr>`;
-                } else {
-                    tbody.innerHTML = jurnals.map(j => {
-                        const hadirCount = j.Absensis ? j.Absensis.filter(a => a.status === 'hadir').length : 0;
-                        const izinCount = j.Absensis ? j.Absensis.filter(a => a.status === 'izin').length : 0;
-                        const alpaCount = j.Absensis ? j.Absensis.filter(a => a.status === 'tanpa_ket').length : 0;
-                        const timeStr = new Date(j.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-
-                        const fotoTag = j.foto ? `<a href="${j.foto}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"><i class="bi bi-image me-1"></i>Lihat</a>` : '<span class="text-muted small">-</span>';
-                        
-                        let badgeStatus = '<span class="badge badge-success">Tepat Waktu</span>';
-                        if (j.status_masuk === 'terlambat' || j.terlambat) {
-                            badgeStatus = '<span class="badge badge-danger">Terlambat</span>';
-                        }
-
-                        return `
-                            <tr>
-                                <td class="fw-semibold text-nowrap"><i class="bi bi-clock me-1 text-muted"></i>${timeStr}</td>
-                                <td>${j.Guru ? j.Guru.nama : '-'}</td>
-                                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">${j.Kelas ? j.Kelas.nama : '-'}</span></td>
-                                <td class="text-muted">${j.Guru ? (j.Guru.mapel || j.materi || '-') : (j.materi || '-')}</td>
-                                <td>${badgeStatus}</td>
-                                <td class="text-center"><span class="badge badge-success">${hadirCount}</span></td>
-                                <td class="text-center"><span class="badge badge-warning">${izinCount}</span></td>
-                                <td class="text-center"><span class="badge badge-danger">${alpaCount}</span></td>
-                                <td>${fotoTag}</td>
-                                <td class="text-center">
-                                    <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="showAdminJournalAnalysis(${j.id})">
-                                        <i class="bi bi-cpu-fill me-1"></i> Analisis AI
-                                    </button>
-                                </td>
-                            </tr>
-                        `;
-                    }).join('');
-                }
-
-                // Render Attendance Charts & Analytics
                 renderAttendanceAnalytics(jurnals);
                 renderClassOverview(jurnals);
                 renderRiskAlerts(jurnals);
-
             } catch (err) {
                 console.error('Error loading dashboard:', err);
+                if (!absenLoadedOnce) {
+                    const tbody = document.getElementById('absen-tbody');
+                    if (tbody) tbody.replaceChildren(buildAbsenStateRow('error'));
+                }
+                updateAbsenLiveMeta('error');
                 showNotification('Gagal memuat dashboard: ' + err.message, 'error');
             } finally {
-                const btn = document.getElementById('btn-refresh-dashboard');
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh'; }
+                dashboardLoading = false;
+                setAbsenTableBusy(false);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.removeAttribute('aria-busy');
+                    btn.innerHTML = '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh';
+                }
+                if (dashboardReloadQueued) {
+                    dashboardReloadQueued = false;
+                    loadDashboard();
+                }
             }
         }
 
@@ -1115,7 +1401,7 @@
             jurnals.forEach(j => {
                 if (j.Absensis) {
                     totalHadir += j.Absensis.filter(a => a.status === 'hadir').length;
-                    totalIzin += j.Absensis.filter(a => a.status === 'izin').length;
+                    totalIzin += j.Absensis.filter(a => a.status === 'izin' || a.status === 'sakit').length;
                     totalAlpha += j.Absensis.filter(a => a.status === 'tanpa_ket').length;
                 }
             });
@@ -1253,7 +1539,7 @@
                     j.Absensis.forEach(a => {
                         classMap[className].total++;
                         if (a.status === 'hadir') classMap[className].hadir++;
-                        else if (a.status === 'izin') classMap[className].izin++;
+                        else if (a.status === 'izin' || a.status === 'sakit') classMap[className].izin++;
                         else if (a.status === 'tanpa_ket') classMap[className].alpha++;
                     });
                 }
@@ -1294,7 +1580,7 @@
             jurnals.forEach(j => {
                 if (j.Absensis) {
                     j.Absensis.forEach(a => {
-                        if (a.status === 'tanpa_ket' || a.status === 'izin') {
+                        if (a.status === 'tanpa_ket' || a.status === 'izin' || a.status === 'sakit') {
                             risks.push({
                                 siswa: a.Siswa ? a.Siswa.nama : 'Siswa',
                                 kelas: j.Kelas ? j.Kelas.nama : '-',
@@ -1313,7 +1599,7 @@
 
             // Deduplicate or take top 5
             const uniqueRisks = risks.slice(0, 5);
-            tbody.innerHTML = uniqueRisks.map(r => `
+            tbody.innerHTML = sanitizeTableRows(uniqueRisks.map(r => `
                 <tr>
                     <td class="fw-semibold">${r.siswa}</td>
                     <td><span class="badge bg-primary-subtle text-primary">${r.kelas}</span></td>
@@ -1324,7 +1610,7 @@
                         <a href="admin-rekap.html?tab=pola" class="btn btn-sm btn-outline-warning py-0 px-2"><i class="bi bi-eye"></i> Detail</a>
                     </td>
                 </tr>
-            `).join('');
+            `).join(''));
         }
 
         function previewProfilePhoto(input) {
@@ -1422,7 +1708,7 @@
                     return;
                 }
 
-                tbody.innerHTML = data.antrian.map(item => {
+                tbody.innerHTML = DOMPurify.sanitize(data.antrian.map(item => {
                     const rincian = item.rekapan.map(r => `<span class="badge ${r.status === 'Alpa' ? 'bg-danger' : 'bg-warning text-dark'} me-1">${r.mapel}: ${r.status}</span>`).join('');
                     const statusWA = item.siswa.akan_dikirim
                         ? `<span class="badge bg-success"><i class="bi bi-check2"></i> Akan Dikirim</span>`
@@ -1434,10 +1720,10 @@
                         <td>${rincian}</td>
                         <td class="text-center">${statusWA}</td>
                     </tr>`;
-                }).join('');
+                }).join(''), { ADD_ATTR: ['onclick'] });
 
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger p-3">Gagal memuat antrian: ${err.message}</td></tr>`;
+                tbody.innerHTML = DOMPurify.sanitize(`<tr><td colspan="5" class="text-center text-danger p-3">Gagal memuat antrian: ${err.message}</td></tr>`, { ADD_ATTR: ['onclick'] });
             }
         }
 
@@ -1634,16 +1920,16 @@
                 loadingEl.classList.add('d-none');
                 contentEl.classList.remove('d-none');
             } catch (err) {
-                loadingEl.innerHTML = `
+                loadingEl.innerHTML = DOMPurify.sanitize(`
                     <div class="text-danger py-4">
                         <i class="bi bi-exclamation-triangle fs-1 d-block mb-2"></i>
                         <h6 class="fw-bold">Gagal Menganalisis Jurnal</h6>
                         <p class="small text-muted mb-3">${err.message}</p>
-                        <button class="btn btn-outline-primary btn-sm" onclick="showAdminJournalAnalysis(${jurnalId}, true)">
+                        <button class="btn btn-outline-primary btn-sm" onclick="showAdminJournalAnalysis(${Number(jurnalId)}, true)">
                             <i class="bi bi-arrow-repeat me-1"></i>Coba Lagi
                         </button>
                     </div>
-                `;
+                `, { ADD_ATTR: ['onclick'] });
             }
         }
 
@@ -1693,30 +1979,30 @@
                 modeBCEl.classList.add('d-none');
 
                 const pr = data.pemandu_refleksi || { pertanyaan_pemandu: [], saran_suasana_kelas: [], area_belum_tercatat: [] };
-                document.getElementById('admin-jim-guiding-questions').innerHTML = (pr.pertanyaan_pemandu || []).map((q, idx) => `
+                document.getElementById('admin-jim-guiding-questions').innerHTML = DOMPurify.sanitize((pr.pertanyaan_pemandu || []).map((q, idx) => `
                     <div class="p-3 border rounded bg-white shadow-sm d-flex gap-2 align-items-start">
                         <span class="badge bg-success-subtle text-success border border-success-subtle rounded-circle" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;">${idx + 1}</span>
                         <div class="small text-dark fw-medium" style="line-height:1.5;">${q}</div>
                     </div>
-                `).join('');
+                `).join(''), { ADD_ATTR: ['onclick'] });
 
-                document.getElementById('admin-jim-fun-suggestions').innerHTML = (pr.saran_suasana_kelas || []).map(s => `
+                document.getElementById('admin-jim-fun-suggestions').innerHTML = DOMPurify.sanitize((pr.saran_suasana_kelas || []).map(s => `
                     <li>${s}</li>
-                `).join('') || '<li class="text-muted fst-italic">Klik "Analisis Ulang (AI)" untuk memuat saran suasana kelas seru.</li>';
+                `).join('') || '<li class="text-muted fst-italic">Klik "Analisis Ulang (AI)" untuk memuat saran suasana kelas seru.</li>', { ADD_ATTR: ['onclick'] });
 
-                document.getElementById('admin-jim-unrecorded-areas').innerHTML = (pr.area_belum_tercatat || []).map(a => `
+                document.getElementById('admin-jim-unrecorded-areas').innerHTML = DOMPurify.sanitize((pr.area_belum_tercatat || []).map(a => `
                     <li>${a}</li>
-                `).join('');
+                `).join(''), { ADD_ATTR: ['onclick'] });
             } else {
                 modeAEl.classList.add('d-none');
                 modeBCEl.classList.remove('d-none');
 
                 const a = data.analisis || {};
-                document.getElementById('admin-jim-observations').innerHTML = (a.observasi_eksplisit || []).map(obs => `
+                document.getElementById('admin-jim-observations').innerHTML = DOMPurify.sanitize((a.observasi_eksplisit || []).map(obs => `
                     <li class="mb-1">${obs}</li>
-                `).join('');
+                `).join(''), { ADD_ATTR: ['onclick'] });
 
-                document.getElementById('admin-jim-signals').innerHTML = (a.sinyal_tersirat || []).map(s => {
+                document.getElementById('admin-jim-signals').innerHTML = DOMPurify.sanitize((a.sinyal_tersirat || []).map(s => {
                     const conf = s.tingkat_keyakinan === 'tinggi' ? 'bg-success' : (s.tingkat_keyakinan === 'sedang' ? 'bg-warning text-dark' : 'bg-secondary');
                     return `
                         <div class="p-2 border rounded bg-light small">
@@ -1727,21 +2013,21 @@
                             <div class="text-dark">${s.tafsiran}</div>
                         </div>
                     `;
-                }).join('') || '<div class="text-muted small fst-italic">Tidak ada sinyal tersirat spesifik.</div>';
+                }).join('') || '<div class="text-muted small fst-italic">Tidak ada sinyal tersirat spesifik.</div>', { ADD_ATTR: ['onclick'] });
 
-                document.getElementById('admin-jim-hypotheses').innerHTML = (a.hipotesis || []).map(h => `
+                document.getElementById('admin-jim-hypotheses').innerHTML = DOMPurify.sanitize((a.hipotesis || []).map(h => `
                     <div class="p-2 border rounded bg-light small">
                         <div class="mb-1 text-dark">${h.pernyataan}</div>
                         <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.65rem;">
                             <i class="bi bi-clock-history me-1"></i>${h.status || 'perlu_validasi'}
                         </span>
                     </div>
-                `).join('') || '<div class="text-muted small fst-italic">Tidak ada hipotesis spesifik.</div>';
+                `).join('') || '<div class="text-muted small fst-italic">Tidak ada hipotesis spesifik.</div>', { ADD_ATTR: ['onclick'] });
 
                 if (mode === 'analisis_substantif') {
                     modeCExtrasEl.classList.remove('d-none');
 
-                    document.getElementById('admin-jim-topics').innerHTML = (a.topik_utama || []).map(t => {
+                    document.getElementById('admin-jim-topics').innerHTML = DOMPurify.sanitize((a.topik_utama || []).map(t => {
                         let catClass = 'bg-primary-subtle text-primary border border-primary-subtle';
                         if (t.kategori === 'hambatan') catClass = 'bg-danger-subtle text-danger border border-danger-subtle';
                         else if (t.kategori === 'keberhasilan') catClass = 'bg-success-subtle text-success border border-success-subtle';
@@ -1751,27 +2037,27 @@
                                 ${t.label} (${t.kategori})
                             </span>
                         `;
-                    }).join('') || '<span class="text-muted small">Tidak ada topik diekstrak</span>';
+                    }).join('') || '<span class="text-muted small">Tidak ada topik diekstrak</span>', { ADD_ATTR: ['onclick'] });
 
                     if (a.sentimen) {
                         const sLabel = a.sentimen.label || 'netral';
                         const sColor = sLabel === 'positif' ? 'text-success' : (sLabel === 'negatif' ? 'text-danger' : 'text-secondary');
-                        document.getElementById('admin-jim-sentiment').innerHTML = `
+                        document.getElementById('admin-jim-sentiment').innerHTML = DOMPurify.sanitize(`
                             <div class="d-flex align-items-center gap-2 mb-1">
                                 <span class="fw-bold ${sColor} text-capitalize"><i class="bi bi-heart-pulse me-1"></i>${sLabel}</span>
                                 <span class="badge bg-light text-dark border">Nada: ${a.sentimen.nada_reflektif || '-'}</span>
                             </div>
                             <p class="small text-muted mb-0" style="font-size:0.78rem;">${a.sentimen.justifikasi || ''}</p>
-                        `;
+                        `, { ADD_ATTR: ['onclick'] });
                     }
 
-                    document.getElementById('admin-jim-strengths').innerHTML = (a.kekuatan || []).map(k => `
+                    document.getElementById('admin-jim-strengths').innerHTML = DOMPurify.sanitize((a.kekuatan || []).map(k => `
                         <li class="mb-1">${k}</li>
-                    `).join('') || '<li>Dokumentasi KBM telah terisi.</li>';
+                    `).join('') || '<li>Dokumentasi KBM telah terisi.</li>', { ADD_ATTR: ['onclick'] });
 
-                    document.getElementById('admin-jim-suggestions').innerHTML = (a.saran_konkret || []).map(s => `
+                    document.getElementById('admin-jim-suggestions').innerHTML = DOMPurify.sanitize((a.saran_konkret || []).map(s => `
                         <li class="mb-1">${s}</li>
-                    `).join('') || '<li>Pertahankan konsistensi evaluasi KBM.</li>';
+                    `).join('') || '<li>Pertahankan konsistensi evaluasi KBM.</li>', { ADD_ATTR: ['onclick'] });
                 } else {
                     modeCExtrasEl.classList.add('d-none');
                 }
@@ -1812,18 +2098,234 @@
                 document.getElementById('curriculum-pct-rendah').textContent = `${data.persentase?.rendah || 0}%`;
                 document.getElementById('curriculum-count-rendah').textContent = `${data.distribusi_level?.rendah || 0} jurnal`;
 
-                document.getElementById('curriculum-keywords').innerHTML = (data.kata_kunci_dominan || []).map(k => `
+                document.getElementById('curriculum-keywords').innerHTML = DOMPurify.sanitize((data.kata_kunci_dominan || []).map(k => `
                     <span class="badge bg-light text-dark border px-2 py-1 fs-6">
                         ${k.kata_kunci} <span class="badge bg-primary ms-1">${k.frekuensi}</span>
                     </span>
-                `).join('') || '<span class="text-muted small">Belum ada kata kunci terpantau</span>';
+                `).join('') || '<span class="text-muted small">Belum ada kata kunci terpantau</span>', { ADD_ATTR: ['onclick'] });
 
                 document.getElementById('curriculum-recommendation').textContent = data.rekomendasi_kurikulum || '-';
 
                 loadingEl.classList.add('d-none');
                 contentEl.classList.remove('d-none');
             } catch (err) {
-                loadingEl.innerHTML = `<div class="text-danger py-3"><i class="bi bi-exclamation-triangle me-1"></i>Gagal memuat data: ${err.message}</div>`;
+                loadingEl.innerHTML = DOMPurify.sanitize(`<div class="text-danger py-3"><i class="bi bi-exclamation-triangle me-1"></i>Gagal memuat data: ${err.message}</div>`, { ADD_ATTR: ['onclick'] });
+            }
+        }
+
+        // ============================================================
+        // LOG SISTEM ANALISIS JURNAL (JIM)
+        // ============================================================
+        let jurnalLogModalInstance = null;
+        let jimLogOffset = 0;
+        let jimLogTotalFiltered = 0;
+        const JIM_LOG_PAGE_SIZE = 100;
+        const JIM_LOG_MODE_LABELS = {
+            pemandu_refleksi: 'Mode A: Pemandu Refleksi',
+            analisis_terbatas: 'Mode B: Analisis Terbatas',
+            analisis_substantif: 'Mode C: Analisis Substantif'
+        };
+        const JIM_LOG_PEMICU_LABELS = {
+            guru_analisis: 'Guru: analisis awal',
+            guru_analisis_ulang: 'Guru: analisis ulang',
+            admin_analisis: 'Admin: analisis awal',
+            admin_analisis_ulang: 'Admin: analisis ulang'
+        };
+        const JIM_LOG_FALLBACK_LABELS = {
+            api_key_tidak_tersedia: 'API key Gemini belum diatur',
+            dipaksa_fallback: 'Fallback dipaksa sistem',
+            gemini_error: 'Panggilan Gemini gagal atau timeout',
+            respons_tidak_valid: 'Respons Gemini tidak valid'
+        };
+
+        function escapeJimLogHtml(value) {
+            return String(value == null ? '-' : value).replace(/[&<>"']/g, function (ch) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+            });
+        }
+
+        function sanitizeJimLogRows(html) {
+            const clean = DOMPurify.sanitize('<table><tbody>' + html + '</tbody></table>');
+            const doc = new DOMParser().parseFromString(clean, 'text/html');
+            const body = doc.querySelector('tbody');
+            return body ? body.innerHTML : '';
+        }
+
+        function formatJimLogDuration(ms) {
+            const n = Number(ms);
+            if (!Number.isFinite(n) || n < 0) return '-';
+            if (n >= 1000) {
+                return (n / 1000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' dtk';
+            }
+            return Math.round(n) + ' ms';
+        }
+
+        function formatJimLogTime(value) {
+            if (!value) return '-';
+            const d = new Date(value);
+            if (isNaN(d.getTime())) return '-';
+            return d.toLocaleString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }) + ' WIB';
+        }
+
+        function openJurnalLogModal() {
+            if (!jurnalLogModalInstance) {
+                jurnalLogModalInstance = new bootstrap.Modal(document.getElementById('modalJurnalLog'));
+            }
+            jimLogOffset = 0;
+            jurnalLogModalInstance.show();
+            loadJurnalAnalisisLog();
+        }
+
+        function applyJurnalLogFilter() {
+            jimLogOffset = 0;
+            loadJurnalAnalisisLog();
+        }
+
+        function changeJurnalLogPage(direction) {
+            const nextOffset = jimLogOffset + direction * JIM_LOG_PAGE_SIZE;
+            if (nextOffset < 0) return;
+            if (direction > 0 && nextOffset >= jimLogTotalFiltered) return;
+            jimLogOffset = nextOffset;
+            loadJurnalAnalisisLog();
+        }
+
+        async function loadJurnalAnalisisLog() {
+            const tbody = document.getElementById('jim-log-tbody');
+            const stateEl = document.getElementById('jim-log-state');
+            const wrapEl = document.getElementById('jim-log-table-wrap');
+            const metaEl = document.getElementById('jim-log-meta');
+            const pagerEl = document.getElementById('jim-log-pager');
+            if (!tbody || !stateEl || !wrapEl) return;
+
+            stateEl.classList.remove('d-none');
+            stateEl.innerHTML = '<div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div><span class="small">Memuat log analisis jurnal...</span>';
+            wrapEl.classList.add('d-none');
+            if (pagerEl) pagerEl.classList.add('d-none');
+            if (metaEl) metaEl.textContent = '';
+
+            const params = new URLSearchParams();
+            params.set('limit', String(JIM_LOG_PAGE_SIZE));
+            params.set('offset', String(jimLogOffset));
+            const mode = document.getElementById('jim-log-filter-mode')?.value || '';
+            const status = document.getElementById('jim-log-filter-status')?.value || '';
+            if (mode) params.set('mode', mode);
+            if (status) params.set('fallback', status);
+
+            try {
+                const res = await fetch('/api/admin/jurnal-analisis-log?' + params.toString(), {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const result = await res.json();
+                if (!result.success) throw new Error(result.error || 'Gagal memuat log analisis jurnal');
+
+                const ringkasan = result.ringkasan || {};
+                document.getElementById('jim-log-total').textContent = ringkasan.total || 0;
+                document.getElementById('jim-log-sukses').textContent = ringkasan.sukses || 0;
+                document.getElementById('jim-log-fallback').textContent = ringkasan.fallback || 0;
+                document.getElementById('jim-log-avg').textContent = formatJimLogDuration(ringkasan.rata_rata_waktu_ms || 0);
+
+                const rows = Array.isArray(result.data) ? result.data : [];
+                const totalFilter = Number(result.total) || rows.length;
+                const totalSemua = Number(result.total_keseluruhan) || totalFilter;
+                jimLogTotalFiltered = totalFilter;
+
+                if (rows.length === 0 && totalFilter > 0 && jimLogOffset > 0) {
+                    jimLogOffset = 0;
+                    return loadJurnalAnalisisLog();
+                }
+
+                if (metaEl) {
+                    if (rows.length === 0) {
+                        metaEl.textContent = '';
+                    } else {
+                        metaEl.textContent = 'Menampilkan ' + (jimLogOffset + 1) + '-' + (jimLogOffset + rows.length) +
+                            ' dari ' + totalFilter + ' log' +
+                            (totalSemua > totalFilter ? ' (total keseluruhan ' + totalSemua + ')' : '');
+                    }
+                }
+
+                if (rows.length === 0) {
+                    stateEl.innerHTML = '<div class="py-4"><i class="bi bi-journal-x fs-2 d-block mb-2 text-muted" aria-hidden="true"></i><div class="small">Belum ada log analisis untuk filter ini.</div></div>';
+                    wrapEl.classList.add('d-none');
+                    if (pagerEl) pagerEl.classList.add('d-none');
+                    return;
+                }
+
+                const levelClass = {
+                    tinggi: 'bg-success-subtle text-success-emphasis border border-success-subtle',
+                    sedang: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle',
+                    rendah: 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle'
+                };
+
+                const rowsHtml = rows.map(function (row) {
+                    const jurnal = row.Jurnal;
+                    const materi = jurnal ? (jurnal.materi || 'Tanpa materi') : ('Jurnal #' + row.jurnal_id);
+                    const detail = jurnal
+                        ? [jurnal.mata_pelajaran, jurnal.Kelas && jurnal.Kelas.nama, jurnal.Guru && jurnal.Guru.nama].filter(Boolean).join(', ')
+                        : 'Data jurnal tidak ditemukan';
+                    const modeLabel = JIM_LOG_MODE_LABELS[row.mode] || row.mode || '-';
+                    const pemicuLabel = JIM_LOG_PEMICU_LABELS[row.pemicu] || row.pemicu || '-';
+                    const skor = Number(row.skor_kekayaan);
+                    const level = row.level_kekayaan || '-';
+                    const levelBadge = levelClass[level] || 'bg-light text-dark border';
+
+                    let statusHtml;
+                    if (row.is_fallback) {
+                        const reason = JIM_LOG_FALLBACK_LABELS[row.fallback_reason] || row.fallback_reason || 'Fallback';
+                        statusHtml = '<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Fallback</span>' +
+                            '<div class="small text-muted mt-1">' + escapeJimLogHtml(reason) + '</div>' +
+                            (row.sumber ? '<div class="text-muted" style="font-size:0.72rem;">' + escapeJimLogHtml(row.sumber) + '</div>' : '');
+                    } else {
+                        statusHtml = '<span class="badge bg-success"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Gemini AI</span>' +
+                            '<div class="small text-muted mt-1">' + escapeJimLogHtml(row.model_ai || row.sumber || '-') + '</div>';
+                    }
+
+                    return '<tr>' +
+                        '<td><div class="small fw-semibold text-dark">' + escapeJimLogHtml(formatJimLogTime(row.createdAt)) + '</div>' +
+                            '<small class="text-muted d-block">' + escapeJimLogHtml(pemicuLabel) + '</small></td>' +
+                        '<td><div class="small fw-semibold text-dark">' + escapeJimLogHtml(materi) + '</div>' +
+                            '<small class="text-muted d-block">' + escapeJimLogHtml(detail) + '</small></td>' +
+                        '<td class="text-center"><span class="badge ' + levelBadge + '">' + (Number.isFinite(skor) ? skor : 0) + '/10</span>' +
+                            '<small class="text-muted d-block mt-1 text-capitalize">' + escapeJimLogHtml(level) + '</small></td>' +
+                        '<td><span class="small text-dark">' + escapeJimLogHtml(modeLabel) + '</span></td>' +
+                        '<td>' + statusHtml + '</td>' +
+                        '<td class="text-end"><span class="small fw-semibold text-dark" style="font-variant-numeric: tabular-nums;">' + escapeJimLogHtml(formatJimLogDuration(row.waktu_pemrosesan_ms)) + '</span></td>' +
+                        '</tr>';
+                }).join('');
+
+                tbody.innerHTML = sanitizeJimLogRows(rowsHtml);
+                stateEl.classList.add('d-none');
+                stateEl.innerHTML = '';
+                wrapEl.classList.remove('d-none');
+
+                if (pagerEl) {
+                    if (totalFilter > JIM_LOG_PAGE_SIZE) {
+                        const halaman = Math.floor(jimLogOffset / JIM_LOG_PAGE_SIZE) + 1;
+                        const totalHalaman = Math.max(1, Math.ceil(totalFilter / JIM_LOG_PAGE_SIZE));
+                        document.getElementById('jim-log-page-info').textContent = 'Halaman ' + halaman + ' dari ' + totalHalaman;
+                        document.getElementById('jim-log-prev').disabled = jimLogOffset <= 0;
+                        document.getElementById('jim-log-next').disabled = jimLogOffset + JIM_LOG_PAGE_SIZE >= totalFilter;
+                        pagerEl.classList.remove('d-none');
+                    } else {
+                        pagerEl.classList.add('d-none');
+                    }
+                }
+            } catch (err) {
+                stateEl.innerHTML = '<div class="text-danger py-3">' +
+                    '<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Gagal memuat log: ' + escapeJimLogHtml(err.message) +
+                    ' <button type="button" class="btn btn-outline-primary btn-sm ms-2" onclick="loadJurnalAnalisisLog()"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Coba Lagi</button>' +
+                    '</div>';
+                wrapEl.classList.add('d-none');
+                if (pagerEl) pagerEl.classList.add('d-none');
             }
         }
     </script>

@@ -123,6 +123,13 @@
     }
   }
 
+  // Bootstrap only catches Escape while focus sits inside the dialog.
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    var modalEl = $('#modalJournalAnalysis');
+    if (modalEl && modalEl.classList.contains('show')) hideModalEl(modalEl);
+  });
+
   function formatDateWIB(dateString) {
     if (!dateString) return '-';
     const d = new Date(dateString);
@@ -874,7 +881,7 @@
       mapelInput.value = kelas.mata_pelajaran;
     }
 
-    $('#jam-wajib-info').innerHTML = '<strong>Jam Wajib Masuk:</strong> ' + (kelas.jam_mulai ? kelas.jam_mulai.slice(0, 5) + ' WIB' : 'Belum diatur') + ' \u00b7 <strong>Mata Pelajaran:</strong> ' + escapeHtml(kelas.mata_pelajaran || '-');
+    $('#jam-wajib-info').innerHTML = DOMPurify.sanitize('<strong>Jam Wajib Masuk:</strong> ' + (kelas.jam_mulai ? kelas.jam_mulai.slice(0, 5) + ' WIB' : 'Belum diatur') + ' \u00b7 <strong>Mata Pelajaran:</strong> ' + escapeHtml(kelas.mata_pelajaran || '-'), { ADD_ATTR: ['onclick'] });
 
     try {
       const students = await fetchClassStudents(kelasId);
@@ -914,7 +921,7 @@
       return '<div class="siswa-card border rounded p-3 mb-2 d-flex align-items-center justify-content-between gap-2" style="background: #fff; border-color: var(--border-color);"><div class="flex-grow-1 min-w-0"><div class="d-flex align-items-center gap-2"><div class="risk-avatar" style="width:36px;height:36px;font-size:0.85rem;">' + escapeHtml((s.nama || 'S').charAt(0).toUpperCase()) + '</div><div class="flex-grow-1 min-w-0"><strong class="d-block text-main">' + escapeHtml(s.nama) + '</strong><span class="small text-muted">NIS: ' + escapeHtml(s.nis || '-') + '</span></div></div></div><div class="d-flex gap-1">' + statusBtns + '</div><input type="hidden" class="attendance-input" data-siswa="' + s.id + '" value="hadir"></div>';
     }).join('');
 
-    container.innerHTML = html;
+    container.innerHTML = DOMPurify.sanitize(html, { ADD_ATTR: ['onclick'] });
 
     state.attendanceMap = {};
     students.forEach(function (s) { state.attendanceMap[s.id] = 'hadir'; });
@@ -1266,7 +1273,7 @@
       '</tr>';
     }).join('');
 
-    container.innerHTML = html;
+    container.innerHTML = sanitizeTableRows(html);
     showSection('nilai-students-state', false);
     showSection('nilai-table-wrap', true);
     updateNilaiSummary();
@@ -1500,7 +1507,7 @@
     var headerBar = '<div class="risk-results-head mb-3"><div><strong>' + escapeHtml(data.kelas ? data.kelas.nama : '-') + '</strong> \u00b7 <span class="text-muted small">Periode ' + (data.periode_minggu || 4) + ' minggu terakhir \u00b7 Menampilkan ' + filtered.length + ' dari ' + total + ' siswa</span></div><div class="d-flex flex-wrap gap-2">' + (riskyWithPhone.length > 0 ? '<button type="button" class="btn btn-success btn-sm" id="btn-kirim-wa-massal-pola" onclick="window.adindaWorkspace.kirimWaMassalBerisiko()"><i class="bi bi-whatsapp me-1" aria-hidden="true"></i>Kirim WA Berisiko (' + riskyWithPhone.length + ')</button>' : '') + '<button type="button" class="btn btn-outline btn-sm" onclick="window.adindaWorkspace.analisisPola(true)"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Perbarui Analisis</button></div></div>';
 
     if (filtered.length === 0) {
-      container.innerHTML = headerBar + '<div class="risk-state"><div class="risk-state-icon"><i class="bi bi-check-circle text-success" aria-hidden="true"></i></div><h3>Tidak ada siswa pada kategori ini</h3><p>Ubah filter kategori di atas (misalnya ke "Semua siswa") untuk melihat seluruh siswa di kelas ini.</p></div>';
+      container.innerHTML = DOMPurify.sanitize(headerBar + '<div class="risk-state"><div class="risk-state-icon"><i class="bi bi-check-circle text-success" aria-hidden="true"></i></div><h3>Tidak ada siswa pada kategori ini</h3><p>Ubah filter kategori di atas (misalnya ke "Semua siswa") untuk melihat seluruh siswa di kelas ini.</p></div>', { ADD_ATTR: ['onclick'] });
       showSection(container, true);
       return;
     }
@@ -1517,7 +1524,7 @@
       return '<div class="risk-card ' + riskClass + '" style="border-left-color: ' + riskColor + ';"><div class="risk-card-top"><div class="risk-who"><div class="risk-avatar" style="background: rgba(16, 185, 129, 0.1); color: ' + riskColor + ';">' + escapeHtml((s.nama || 'S').charAt(0).toUpperCase()) + '</div><div class="risk-identity"><h6>' + escapeHtml(s.nama) + '</h6><span>NIS: ' + escapeHtml(s.nis || '-') + ' \u00b7 ' + escapeHtml(data.kelas ? data.kelas.nama : '-') + '</span></div></div><div class="risk-pill ' + riskClass + '"><b>' + escapeHtml(riskLabel) + '</b><br><small>Skor: ' + (s.skor_risiko || 0) + '</small></div></div><div class="risk-metrics"><div class="risk-metric"><strong class="' + (s.persentase_hadir < 75 ? 'is-bad' : 'is-good') + '">' + (s.persentase_hadir || 0) + '%</strong><span>Kehadiran</span></div><div class="risk-metric"><strong class="' + (s.total_alpa > 0 ? 'is-bad' : 'is-good') + '">' + (s.total_alpa || 0) + '</strong><span>Alpa</span></div><div class="risk-metric"><strong class="' + (s.streak_alpa > 0 ? 'is-bad' : 'is-good') + '">' + (s.streak_alpa || 0) + '</strong><span>Streak Alpa</span></div></div>' + (polaBadges ? '<div class="risk-tags mt-2">' + polaBadges + '</div>' : '') + '<div class="risk-card-foot mt-2"><p class="risk-summary">' + escapeHtml(s.ringkasan_naratif || '-') + '</p><button type="button" class="btn btn-outline btn-sm risk-detail-btn" onclick="window.adindaWorkspace.viewPolaDetail(' + s.siswa_id + ')">Lihat Detail &amp; WA</button></div></div>';
     }).join('');
 
-    container.innerHTML = headerBar + '<div class="risk-list">' + html + '</div>';
+    container.innerHTML = DOMPurify.sanitize(headerBar + '<div class="risk-list">' + html + '</div>', { ADD_ATTR: ['onclick'] });
     showSection(container, true);
   }
 
@@ -1563,11 +1570,11 @@
     var badgesContainer = $('#modal-guru-pola-list-badges');
     if (badgesContainer) {
       var polaList = siswa.pola_terdeteksi || [];
-      badgesContainer.innerHTML = polaList.length > 0
+      badgesContainer.innerHTML = DOMPurify.sanitize(polaList.length > 0
         ? polaList.map(function (p) {
             return '<span class="badge bg-dark-subtle text-dark border px-3 py-2"><i class="bi bi-tag-fill me-1 text-primary" aria-hidden="true"></i>' + escapeHtml(p) + '</span>';
           }).join('')
-        : '<span class="text-muted small">Tidak ada pola anomali kritis terdeteksi.</span>';
+        : '<span class="text-muted small">Tidak ada pola anomali kritis terdeteksi.</span>', { ADD_ATTR: ['onclick'] });
     }
 
     $('#modal-guru-pola-naratif').textContent = siswa.ringkasan_naratif || 'Analisis naratif belum tersedia.';
@@ -1575,17 +1582,17 @@
     var bkList = $('#modal-guru-pola-bk');
     if (bkList) {
       var bkItems = siswa.rekomendasi_bk || [];
-      bkList.innerHTML = bkItems.length > 0
+      bkList.innerHTML = DOMPurify.sanitize(bkItems.length > 0
         ? bkItems.map(function (r) { return '<li class="mb-1">' + escapeHtml(r) + '</li>'; }).join('')
-        : '<li>Tidak ada rekomendasi khusus.</li>';
+        : '<li>Tidak ada rekomendasi khusus.</li>', { ADD_ATTR: ['onclick'] });
     }
 
     var waliList = $('#modal-guru-pola-wali');
     if (waliList) {
       var waliItems = siswa.rekomendasi_wali_kelas || [];
-      waliList.innerHTML = waliItems.length > 0
+      waliList.innerHTML = DOMPurify.sanitize(waliItems.length > 0
         ? waliItems.map(function (r) { return '<li class="mb-1">' + escapeHtml(r) + '</li>'; }).join('')
-        : '<li>Tidak ada rekomendasi khusus.</li>';
+        : '<li>Tidak ada rekomendasi khusus.</li>', { ADD_ATTR: ['onclick'] });
     }
 
     $('#modal-guru-pola-hp').value = siswa.no_hp_ortu || '';
@@ -1593,11 +1600,11 @@
 
     var waStatusEl = $('#modal-guru-pola-wa-status');
     if (waStatusEl) {
-      waStatusEl.innerHTML = '<i class="bi bi-info-circle me-1" aria-hidden="true"></i>Memeriksa status WhatsApp Gateway...';
+      waStatusEl.innerHTML = DOMPurify.sanitize('<i class="bi bi-info-circle me-1" aria-hidden="true"></i>Memeriksa status WhatsApp Gateway...', { ADD_ATTR: ['onclick'] });
       apiFetch('/whatsapp/status').then(function (wa) {
-        waStatusEl.innerHTML = '<i class="bi ' + (wa.ready ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle text-warning') + ' me-1" aria-hidden="true"></i>' + escapeHtml(formatWaGatewayLabel(wa));
+        waStatusEl.innerHTML = DOMPurify.sanitize('<i class="bi ' + (wa.ready ? 'bi-check-circle-fill text-success' : 'bi-exclamation-circle text-warning') + ' me-1" aria-hidden="true"></i>' + escapeHtml(formatWaGatewayLabel(wa)), { ADD_ATTR: ['onclick'] });
       }).catch(function () {
-        waStatusEl.innerHTML = '<i class="bi bi-info-circle me-1" aria-hidden="true"></i>Pesan masuk antrean WhatsApp resmi sekolah.';
+        waStatusEl.innerHTML = DOMPurify.sanitize('<i class="bi bi-info-circle me-1" aria-hidden="true"></i>Pesan masuk antrean WhatsApp resmi sekolah.', { ADD_ATTR: ['onclick'] });
       });
     }
 
@@ -1848,7 +1855,7 @@
       var levelText = result.richness && result.richness.level ? String(result.richness.level).toUpperCase() : '-';
       var skorText = result.richness && result.richness.skor !== undefined ? ' (' + result.richness.skor + '/10)' : '';
       feedback.classList.remove('d-none');
-      feedback.innerHTML = '<div class="alert alert-info border-0 mb-0 small"><strong>Evaluasi Jurnal:</strong> ' + escapeHtml(levelText + skorText) + '<br>' + escapeHtml(result.tips || '') + '</div>';
+      feedback.innerHTML = DOMPurify.sanitize('<div class="alert alert-info border-0 mb-0 small"><strong>Evaluasi Jurnal:</strong> ' + escapeHtml(levelText + skorText) + '<br>' + escapeHtml(result.tips || '') + '</div>', { ADD_ATTR: ['onclick'] });
     } catch (err) {
       console.error('[preview-richness] Error:', err);
       showToast('Gagal mengevaluasi catatan: ' + escapeHtml(err.message), 'error');
@@ -1863,9 +1870,42 @@
   // ============================================================
   // Riwayat Absensi
   // ============================================================
+  // DOMPurify drops tr/td from bare fragments, so sanitize inside a full table.
+  function sanitizeTableRows(html) {
+    var clean = DOMPurify.sanitize('<table><tbody>' + html + '</tbody></table>', { WHOLE_DOCUMENT: true, ADD_ATTR: ['onclick'] });
+    var doc = new DOMParser().parseFromString(clean, 'text/html');
+    var body = doc.querySelector('tbody');
+    return body ? body.innerHTML : '';
+  }
+
+  function formatJamRange(jurnal) {
+    function hhmm(value) {
+      var text = String(value || '').trim();
+      return text ? text.slice(0, 5) : '';
+    }
+    var mulai = hhmm(jurnal.jam_mulai);
+    var selesai = hhmm(jurnal.jam_selesai);
+    if (!mulai && !selesai) return '';
+    if (mulai && selesai) return mulai + ' - ' + selesai + ' WIB';
+    return (mulai || selesai) + ' WIB';
+  }
+
+  function setAbsenHistoryMeta(count) {
+    var meta = $('#riwayat-absen-meta');
+    if (!meta) return;
+    if (!count) {
+      meta.textContent = '';
+      meta.classList.add('d-none');
+      return;
+    }
+    meta.textContent = 'Menampilkan ' + count + ' catatan mengajar terbaru.';
+    meta.classList.remove('d-none');
+  }
+
   async function loadRiwayatAbsen() {
     if (state.attendanceHistoryLoaded) return;
     showLoading('riwayat-absen-state', 'Memuat riwayat absensi dan jurnal...');
+    setAbsenHistoryMeta(0);
     showSection('riwayat-absen-table-wrap', false);
 
     try {
@@ -1874,13 +1914,14 @@
       var tbody = $('#riwayat-absen-tbody');
       if (!tbody) return;
 
-      if (!data || data.length === 0) {
-        showEmpty('riwayat-absen-state', 'bi-clock-history', 'Belum ada riwayat', 'Riwayat absensi dan jurnal akan muncul di sini.');
+      if (state.attendanceHistoryData.length === 0) {
+        tbody.innerHTML = '';
+        showEmpty('riwayat-absen-state', 'bi-journal-text', 'Belum ada catatan mengajar', 'Kirim absensi dan jurnal pertama lewat formulir di atas. Riwayatnya akan muncul di sini.');
         state.attendanceHistoryLoaded = true;
         return;
       }
 
-      var html = data.map(function (j) {
+      var html = state.attendanceHistoryData.map(function (j) {
         var hadir, izin, alpha;
         if (j.absensi_summary) {
           hadir = j.absensi_summary.hadir || 0;
@@ -1893,10 +1934,26 @@
           alpha = absensis.filter(function (a) { return a.status === 'tanpa_ket'; }).length;
         }
 
-        return '<tr><td>' + formatDateWIB(j.createdAt) + '</td><td>' + escapeHtml(j.Kelas && j.Kelas.nama ? j.Kelas.nama : '-') + '</td><td>' + escapeHtml(j.mata_pelajaran || '-') + '</td><td class="text-center"><span class="badge bg-success">' + hadir + '</span></td><td class="text-center"><span class="badge bg-warning">' + izin + '</span></td><td class="text-center"><span class="badge bg-danger">' + alpha + '</span></td><td><span class="badge ' + (j.status_masuk === 'terlambat' ? 'bg-warning' : 'bg-success') + '">' + (j.status_masuk === 'terlambat' ? 'Terlambat' : 'Tepat Waktu') + '</span></td><td class="text-center"><button type="button" class="btn btn-outline btn-sm" aria-label="Lihat analisis jurnal" title="Lihat analisis jurnal" onclick="window.adindaWorkspace.openJIM(' + j.id + ')"><i class="bi bi-cpu" aria-hidden="true"></i></button></td></tr>';
+        var waktu = formatDatePartsWIB(j.tanggal || j.createdAt);
+        var jam = formatJamRange(j) || waktu.time;
+        var materi = (j.materi || '').trim();
+        var kelasNama = j.Kelas && j.Kelas.nama ? j.Kelas.nama : '-';
+        var isLate = j.status_masuk === 'terlambat';
+        var menit = Number(j.menit_keterlambatan) || 0;
+        var statusLabel = isLate ? ('Terlambat' + (menit > 0 ? ' ' + menit + ' mnt' : '')) : 'Tepat Waktu';
+
+        return '<tr>' +
+          '<td class="absen-col-when"><span class="absen-date"><strong>' + escapeHtml(waktu.date) + '</strong><span>' + escapeHtml(jam) + '</span></span></td>' +
+          '<td class="absen-col-class"><span class="absen-class"><span class="absen-tag">' + escapeHtml(kelasNama) + '</span><span>' + escapeHtml(j.mata_pelajaran || '-') + '</span></span></td>' +
+          '<td class="absen-col-materi"><span class="absen-materi' + (materi ? '' : ' absen-materi-empty') + '"' + (materi ? ' title="' + escapeHtml(materi) + '"' : '') + '>' + escapeHtml(materi || 'Belum diisi') + '</span></td>' +
+          '<td class="absen-col-attendance"><span class="absen-attendance" aria-label="Hadir ' + hadir + ', izin ' + izin + ', alpha ' + alpha + '"><span class="absen-count absen-count-hadir"><strong>' + hadir + '</strong><span>H</span></span><span class="absen-count absen-count-izin"><strong>' + izin + '</strong><span>I</span></span><span class="absen-count absen-count-alpha"><strong>' + alpha + '</strong><span>A</span></span></span></td>' +
+          '<td class="absen-col-status"><span class="absen-status ' + (isLate ? 'absen-status-late' : 'absen-status-ontime') + '"><span class="absen-status-dot" aria-hidden="true"></span>' + escapeHtml(statusLabel) + '</span></td>' +
+          '<td class="absen-col-action"><button type="button" class="btn btn-outline btn-sm absen-analysis-btn" aria-label="Buka analisis jurnal ' + escapeHtml(materi || 'pertemuan ini') + '" title="Buka analisis jurnal" onclick="window.adindaWorkspace.openJIM(' + Number(j.id) + ')"><i class="bi bi-clipboard2-pulse" aria-hidden="true"></i><span>Analisis</span></button></td>' +
+          '</tr>';
       }).join('');
 
-      tbody.innerHTML = html;
+      tbody.innerHTML = sanitizeTableRows(html);
+      setAbsenHistoryMeta(state.attendanceHistoryData.length);
       showSection('riwayat-absen-state', false);
       showSection('riwayat-absen-table-wrap', true);
       state.attendanceHistoryLoaded = true;
@@ -1960,7 +2017,7 @@
         var loadingEl = $('#modal-jim-loading');
         if (loadingEl) {
           loadingEl.classList.remove('d-none');
-          loadingEl.innerHTML = '<div class="text-danger py-4"><i class="bi bi-exclamation-triangle fs-1 d-block mb-2" aria-hidden="true"></i><h3 class="h5 fw-bold">Gagal Menganalisis Jurnal</h3><p class="small text-muted mb-3">' + escapeHtml(err.message) + '</p><button type="button" class="btn btn-outline-primary btn-sm" onclick="window.adindaWorkspace.openJIM(' + Number(jurnalId) + ', true)"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Coba Lagi</button></div>';
+          loadingEl.innerHTML = DOMPurify.sanitize('<div class="text-danger py-4"><i class="bi bi-exclamation-triangle fs-1 d-block mb-2" aria-hidden="true"></i><h3 class="h5 fw-bold">Gagal Menganalisis Jurnal</h3><p class="small text-muted mb-3">' + escapeHtml(err.message) + '</p><button type="button" class="btn btn-outline-primary btn-sm" onclick="window.adindaWorkspace.openJIM(' + Number(jurnalId) + ', true)"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Coba Lagi</button></div>', { ADD_ATTR: ['onclick'] });
         }
         showToast('Gagal memuat analisis jurnal: ' + escapeHtml(err.message), 'error');
       })
@@ -2027,19 +2084,19 @@
 
       var pr = jimData.pemandu_refleksi || {};
       var pertanyaan = pr.pertanyaan_pemandu || [];
-      $('#modal-jim-guiding-questions').innerHTML = pertanyaan.map(function (p, idx) {
+      $('#modal-jim-guiding-questions').innerHTML = DOMPurify.sanitize(pertanyaan.map(function (p, idx) {
         return '<div class="p-3 bg-white border rounded small d-flex gap-2 align-items-start"><span class="badge bg-success-subtle text-success border border-success-subtle rounded-circle flex-shrink-0" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;">' + (idx + 1) + '</span><span>' + escapeHtml(p) + '</span></div>';
-      }).join('') || '<p class="text-muted small mb-0">Tidak ada pertanyaan pemandu.</p>';
+      }).join('') || '<p class="text-muted small mb-0">Tidak ada pertanyaan pemandu.</p>', { ADD_ATTR: ['onclick'] });
 
       var saranSuasana = pr.saran_suasana_kelas || [];
-      $('#modal-jim-fun-suggestions').innerHTML = saranSuasana.map(function (s) {
+      $('#modal-jim-fun-suggestions').innerHTML = DOMPurify.sanitize(saranSuasana.map(function (s) {
         return '<li>' + escapeHtml(s) + '</li>';
-      }).join('') || '<li class="text-muted">Klik "Analisis Ulang" untuk memuat saran suasana kelas.</li>';
+      }).join('') || '<li class="text-muted">Klik "Analisis Ulang" untuk memuat saran suasana kelas.</li>', { ADD_ATTR: ['onclick'] });
 
       var areaBelum = pr.area_belum_tercatat || [];
-      $('#modal-jim-unrecorded-areas').innerHTML = areaBelum.map(function (a) {
+      $('#modal-jim-unrecorded-areas').innerHTML = DOMPurify.sanitize(areaBelum.map(function (a) {
         return '<li>' + escapeHtml(a) + '</li>';
-      }).join('') || '<li class="text-muted">Semua area sudah tercatat.</li>';
+      }).join('') || '<li class="text-muted">Semua area sudah tercatat.</li>', { ADD_ATTR: ['onclick'] });
     } else {
       // Mode B/C: Analisis
       $('#modal-jim-mode-a').classList.add('d-none');
@@ -2049,23 +2106,23 @@
 
       // Observasi Eksplisit
       var obsEksplisit = analisisObj.observasi_eksplisit || [];
-      $('#modal-jim-observations').innerHTML = obsEksplisit.map(function (o) {
+      $('#modal-jim-observations').innerHTML = DOMPurify.sanitize(obsEksplisit.map(function (o) {
         return '<li class="mb-1">' + escapeHtml(o) + '</li>';
-      }).join('') || '<li class="text-muted">Tidak ada observasi eksplisit.</li>';
+      }).join('') || '<li class="text-muted">Tidak ada observasi eksplisit.</li>', { ADD_ATTR: ['onclick'] });
 
       // Sinyal Tersirat
       var sinyalTersirat = analisisObj.sinyal_tersirat || [];
-      $('#modal-jim-signals').innerHTML = sinyalTersirat.map(function (s) {
+      $('#modal-jim-signals').innerHTML = DOMPurify.sanitize(sinyalTersirat.map(function (s) {
         var confClass = s.tingkat_keyakinan === 'tinggi' ? 'bg-success' :
           s.tingkat_keyakinan === 'sedang' ? 'bg-warning text-dark' : 'bg-secondary';
         return '<div class="p-2 border rounded bg-light small"><div class="d-flex justify-content-between gap-2 mb-1"><span class="fst-italic text-muted">"' + escapeHtml(s.kutipan || '') + '"</span><span class="badge ' + confClass + ' flex-shrink-0" style="font-size:0.65rem;">' + escapeHtml(s.tingkat_keyakinan || 'sedang') + '</span></div><div class="text-dark">' + escapeHtml(s.tafsiran || '') + '</div></div>';
-      }).join('') || '<p class="text-muted small mb-0">Tidak ada sinyal tersirat spesifik.</p>';
+      }).join('') || '<p class="text-muted small mb-0">Tidak ada sinyal tersirat spesifik.</p>', { ADD_ATTR: ['onclick'] });
 
       // Hipotesis
       var hipotesis = analisisObj.hipotesis || [];
-      $('#modal-jim-hypotheses').innerHTML = hipotesis.map(function (h) {
+      $('#modal-jim-hypotheses').innerHTML = DOMPurify.sanitize(hipotesis.map(function (h) {
         return '<div class="p-2 border rounded bg-light small"><div class="mb-1 text-dark">' + escapeHtml(h.pernyataan || '') + '</div><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.65rem;"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>' + escapeHtml(h.status || 'perlu_validasi') + '</span></div>';
-      }).join('') || '<p class="text-muted small mb-0">Tidak ada hipotesis spesifik.</p>';
+      }).join('') || '<p class="text-muted small mb-0">Tidak ada hipotesis spesifik.</p>', { ADD_ATTR: ['onclick'] });
 
       // Mode C Extras
       if (mode === 'analisis_substantif') {
@@ -2073,13 +2130,13 @@
 
         // Topik Utama (beserta kutipan pendukung)
         if (analisisObj.topik_utama && analisisObj.topik_utama.length > 0) {
-          $('#modal-jim-topics').innerHTML = analisisObj.topik_utama.map(function (t) {
+          $('#modal-jim-topics').innerHTML = DOMPurify.sanitize(analisisObj.topik_utama.map(function (t) {
             var catClass = t.kategori === 'materi' ? 'primary' : t.kategori === 'aktivitas' ? 'info' :
               t.kategori === 'hambatan' ? 'danger' : t.kategori === 'keberhasilan' ? 'success' : 'secondary';
             return '<span class="badge bg-' + catClass + '-subtle text-' + catClass + ' border border-' + catClass + '-subtle px-2 py-1" title="Kutipan: ' + escapeHtml(t.kutipan_pendukung || '-') + '">' + escapeHtml(t.label || '') + ' (' + escapeHtml(t.kategori || '-') + ')</span>';
-          }).join(' ');
+          }).join(' '), { ADD_ATTR: ['onclick'] });
         } else {
-          $('#modal-jim-topics').innerHTML = '<span class="text-muted small">Tidak ada topik utama teridentifikasi.</span>';
+          $('#modal-jim-topics').innerHTML = DOMPurify.sanitize('<span class="text-muted small">Tidak ada topik utama teridentifikasi.</span>', { ADD_ATTR: ['onclick'] });
         }
 
         // Sentimen (termasuk skor jika tersedia)
@@ -2087,27 +2144,27 @@
           var sent = analisisObj.sentimen;
           var sentColor = sent.label === 'positif' ? 'success' : sent.label === 'negatif' ? 'danger' : 'secondary';
           var skorSentimen = (sent.skor !== null && sent.skor !== undefined) ? ' (' + sent.skor + ')' : '';
-          $('#modal-jim-sentiment').innerHTML = '<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="badge bg-' + sentColor + '-subtle text-' + sentColor + '">' + escapeHtml((sent.label || '-').toUpperCase()) + escapeHtml(skorSentimen) + '</span><span class="badge bg-light text-dark border">Nada: ' + escapeHtml(sent.nada_reflektif || '-') + '</span></div><p class="small text-dark mb-0">' + escapeHtml(sent.justifikasi || '-') + '</p>';
+          $('#modal-jim-sentiment').innerHTML = DOMPurify.sanitize('<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="badge bg-' + sentColor + '-subtle text-' + sentColor + '">' + escapeHtml((sent.label || '-').toUpperCase()) + escapeHtml(skorSentimen) + '</span><span class="badge bg-light text-dark border">Nada: ' + escapeHtml(sent.nada_reflektif || '-') + '</span></div><p class="small text-dark mb-0">' + escapeHtml(sent.justifikasi || '-') + '</p>', { ADD_ATTR: ['onclick'] });
         } else {
-          $('#modal-jim-sentiment').innerHTML = '<p class="text-muted small mb-0">Tidak dapat disimpulkan.</p>';
+          $('#modal-jim-sentiment').innerHTML = DOMPurify.sanitize('<p class="text-muted small mb-0">Tidak dapat disimpulkan.</p>', { ADD_ATTR: ['onclick'] });
         }
 
         // Kekuatan
         if (analisisObj.kekuatan && analisisObj.kekuatan.length > 0) {
-          $('#modal-jim-strengths').innerHTML = analisisObj.kekuatan.map(function (k) {
+          $('#modal-jim-strengths').innerHTML = DOMPurify.sanitize(analisisObj.kekuatan.map(function (k) {
             return '<li class="mb-1">' + escapeHtml(k) + '</li>';
-          }).join('');
+          }).join(''), { ADD_ATTR: ['onclick'] });
         } else {
-          $('#modal-jim-strengths').innerHTML = '<li class="text-muted">Belum teridentifikasi.</li>';
+          $('#modal-jim-strengths').innerHTML = DOMPurify.sanitize('<li class="text-muted">Belum teridentifikasi.</li>', { ADD_ATTR: ['onclick'] });
         }
 
         // Saran Konkret
         if (analisisObj.saran_konkret && analisisObj.saran_konkret.length > 0) {
-          $('#modal-jim-suggestions').innerHTML = analisisObj.saran_konkret.map(function (s) {
+          $('#modal-jim-suggestions').innerHTML = DOMPurify.sanitize(analisisObj.saran_konkret.map(function (s) {
             return '<li class="mb-1">' + escapeHtml(s) + '</li>';
-          }).join('');
+          }).join(''), { ADD_ATTR: ['onclick'] });
         } else {
-          $('#modal-jim-suggestions').innerHTML = '<li class="text-muted">Tidak ada saran konkret.</li>';
+          $('#modal-jim-suggestions').innerHTML = DOMPurify.sanitize('<li class="text-muted">Tidak ada saran konkret.</li>', { ADD_ATTR: ['onclick'] });
         }
       } else {
         $('#modal-jim-mode-c-extras').classList.add('d-none');
@@ -2226,7 +2283,7 @@
       '</tr>';
     }).join('');
 
-    tbody.innerHTML = html;
+    tbody.innerHTML = sanitizeTableRows(html);
     showSection('riwayat-nilai-state', false);
     showSection('riwayat-nilai-table-wrap', true);
     updateRiwayatNilaiMeta(filtered.length, data.length);
@@ -2350,10 +2407,8 @@
       var downloadUrl = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = downloadUrl;
-      a.download = 'Rekap_Nilai_' + bulan + '.xlsx';
-      document.body.appendChild(a);
+      a.download = 'Rekap_Nilai_' + String(bulan).replace(/[^0-9-]/g, '') + '.xlsx';
       a.click();
-      a.remove();
       URL.revokeObjectURL(downloadUrl);
       showToast('Rekap nilai berhasil diunduh', 'success');
     } catch (err) {

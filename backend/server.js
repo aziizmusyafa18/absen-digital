@@ -65,6 +65,30 @@ const initializeDatabase = async () => {
       if (colsAiAnalisis.length === 0) {
         await sequelize.query("ALTER TABLE `jurnal` ADD COLUMN `ai_analisis` LONGTEXT NULL DEFAULT NULL");
       }
+
+      // Tabel log setiap eksekusi analisis JIM (skor, mode, fallback, durasi)
+      await sequelize.query(
+        "CREATE TABLE IF NOT EXISTS `jurnal_analisis_log` (" +
+        "`id` INT AUTO_INCREMENT PRIMARY KEY, " +
+        "`jurnal_id` INT NOT NULL, " +
+        "`skor_kekayaan` INT NOT NULL DEFAULT 0, " +
+        "`level_kekayaan` VARCHAR(16) NOT NULL DEFAULT 'rendah', " +
+        "`mode` VARCHAR(32) NOT NULL DEFAULT 'pemandu_refleksi', " +
+        "`is_fallback` TINYINT(1) NOT NULL DEFAULT 0, " +
+        "`fallback_reason` VARCHAR(64) NULL, " +
+        "`sumber` VARCHAR(160) NULL, " +
+        "`model_ai` VARCHAR(80) NULL, " +
+        "`waktu_pemrosesan_ms` INT NOT NULL DEFAULT 0, " +
+        "`pemicu` VARCHAR(40) NOT NULL DEFAULT 'guru_analisis', " +
+        "`user_id` INT NULL, " +
+        "`user_role` VARCHAR(20) NULL, " +
+        "`createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+        "`updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, " +
+        "INDEX `idx_jim_log_jurnal` (`jurnal_id`), " +
+        "INDEX `idx_jim_log_created` (`createdAt`), " +
+        "INDEX `idx_jim_log_fallback` (`is_fallback`)" +
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+      );
       const [colsNoHpOrtu] = await sequelize.query("SHOW COLUMNS FROM `siswa` LIKE 'no_hp_ortu'");
       if (colsNoHpOrtu.length === 0) {
         await sequelize.query("ALTER TABLE `siswa` ADD COLUMN `no_hp_ortu` VARCHAR(255) NULL");

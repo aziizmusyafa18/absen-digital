@@ -1,9 +1,8 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
-# Set working directory
 WORKDIR /app
 
-# Install dependencies untuk Puppeteer/Chromium
+# Chromium + dependensi untuk WhatsApp Gateway (whatsapp-web.js / Puppeteer)
 RUN apk add --no-cache \
     chromium \
     nss \
@@ -15,21 +14,20 @@ RUN apk add --no-cache \
     xvfb \
     dbus
 
-# Set environment variables untuk Puppeteer
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
+    PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    WA_CHROME_PATH=/usr/bin/chromium \
+    TZ=Asia/Jakarta
 
-# Copy package.json dan package-lock.json (jika ada)
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install --production
+RUN npm ci --omit=dev
 
-# Copy seluruh source code
 COPY . .
 
-# Expose port yang digunakan aplikasi
+RUN mkdir -p backend/uploads/profiles backend/uploads .wwebjs_auth .wwebjs_cache
+
 EXPOSE 3000
 
-# Command untuk menjalankan aplikasi
 CMD ["node", "backend/server.js"]
