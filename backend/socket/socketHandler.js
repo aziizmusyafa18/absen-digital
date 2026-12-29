@@ -6,11 +6,18 @@ const setupSocket = (io) => {
   const sessionLocks = new Map();
 
   io.on('connection', (socket) => {
+    const authUser = socket.user || null;
+    if (!authUser) {
+      socket.disconnect(true);
+      return;
+    }
     console.log(`User connected: ${socket.id}`);
 
-    // Join room berdasarkan role
-    socket.on('join-role', (data) => {
-      const { role, userId, userName } = data;
+    // Join room berdasarkan role dari token terverifikasi (bukan input klien)
+    socket.on('join-role', () => {
+      const role = authUser.role;
+      const userId = authUser.id;
+      const userName = authUser.nama;
 
       // Leave all previous rooms
       socket.rooms.forEach(room => {
@@ -19,7 +26,7 @@ const setupSocket = (io) => {
         }
       });
 
-      // Join new room
+      // Join new room sesuai role terverifikasi
       socket.join(role);
 
       // Store user info
@@ -33,10 +40,15 @@ const setupSocket = (io) => {
       console.log(`Socket ${socket.id} (User: ${userId}, Role: ${role}) joined ${role} room`);
     });
 
-    // Join specific room (untuk ortu yang ingin monitor anak tertentu)
+    // Join room siswa hanya diizinkan untuk admin (dan guru untuk siswa yang dapat diakses tidak diteruskan detail di sini)
     socket.on('join-student', (studentId) => {
-      socket.join(`student-${studentId}`);
-      console.log(`Socket ${socket.id} joined student-${studentId} room`);
+      if (authUser.role !== 'admin') {
+        return;
+      }
+      const parsedId = parseInt(studentId, 10);
+      if (!parsedId) return;
+      socket.join(`student-${parsedId}`);
+      console.log(`Socket ${socket.id} joined student-${parsedId} room`);
     });
 
     // ========================================
@@ -45,7 +57,10 @@ const setupSocket = (io) => {
 
     // Lock session saat guru membuka form absensi
     socket.on('lock-session', (data) => {
-      const { kelasId, userId, userName } = data;
+      const { kelasId } = data || {};
+      if (!kelasId || (authUser.role !== 'guru' && authUser.role !== 'admin')) return;
+      const userId = authUser.id;
+      const userName = authUser.nama;
       
       console.log(`[LOCK REQUEST] Kelas ${kelasId} by User ${userName} (${userId})`);
 
@@ -96,7 +111,9 @@ const setupSocket = (io) => {
 
     // Unlock session saat guru menutup form atau submit absensi
     socket.on('unlock-session', (data) => {
-      const { kelasId, userId } = data;
+      const { kelasId } = data || {};
+      const userId = authUser.id;
+      if (!kelasId) return;
       
       console.log(`[UNLOCK REQUEST] Kelas ${kelasId} by User ${userId}`);
 
@@ -120,7 +137,8 @@ const setupSocket = (io) => {
 
     // Check if session is locked (untuk initial check saat load page)
     socket.on('check-session-lock', (data) => {
-      const { kelasId } = data;
+      const { kelasId } = data || {};
+      if (!kelasId) return;
       
       if (sessionLocks.has(kelasId)) {
         const lock = sessionLocks.get(kelasId);
@@ -136,6 +154,7 @@ const setupSocket = (io) => {
 
     // Get all active locks (untuk admin monitoring)
     socket.on('get-active-locks', () => {
+      if (authUser.role !== 'admin') return;
       const activeLocks = [];
       sessionLocks.forEach((lock, kelasId) => {
         activeLocks.push({

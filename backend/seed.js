@@ -11,7 +11,7 @@ const getSeedPassword = (envVar, label) => {
     throw new Error(`${envVar} wajib diisi (minimal 8 karakter) di production`);
   }
   const generated = crypto.randomBytes(12).toString('base64url');
-  console.log(`ℹ️  ${envVar} tidak diatur. Password acak untuk ${label}: ${generated}`);
+  console.log(`ℹ️  ${envVar} tidak diatur. Password acak untuk ${label} dibuat; atur ${envVar} agar dapat login.`);
   return generated;
 };
 
@@ -215,10 +215,10 @@ const seedDatabase = async () => {
     console.log('✅ Guru-Kelas relationships created');
 
     console.log('\n🎉 Database seeded successfully!\n');
-    console.log('Login Credentials:');
-    console.log('Admin: username=admin, password=admin123');
-    console.log('Guru: username=sari/budi/ani, password=guru123');
-    console.log('Orang Tua: username=ortu_ahmad/ortu_budi/etc, password=ortu123');
+    console.log('Login usernames:');
+    console.log('Admin: admin');
+    console.log('Guru: sari / budi / ani');
+    console.log('Password: gunakan nilai SEED_ADMIN_PASSWORD / SEED_GURU_PASSWORD yang diatur lewat environment.');
     console.log('');
 
     process.exit(0);

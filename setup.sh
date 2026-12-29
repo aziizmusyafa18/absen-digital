@@ -37,23 +37,26 @@ echo ""
 # Create .env file if not exists
 if [ ! -f .env ]; then
     echo "📝 Creating .env file..."
-    cp .env .env.example 2>/dev/null || cat > .env << EOL
+    if [ -f .env.example ]; then
+        cp .env.example .env
+    else
+        cat > .env << EOL
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=
 DB_NAME=absen_digital
-
-JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
-
 PORT=3000
 NODE_ENV=development
 EOL
-    echo "✅ .env file created"
+    fi
+    node -e "const fs=require('fs');const crypto=require('crypto');let s=fs.readFileSync('.env','utf8');if(/^JWT_SECRET=.*$/m.test(s)){s=s.replace(/^JWT_SECRET=.*$/m,'JWT_SECRET='+crypto.randomBytes(32).toString('hex'));}else{s=s.trimEnd()+'\nJWT_SECRET='+crypto.randomBytes(32).toString('hex')+'\n';}fs.writeFileSync('.env',s);"
+    echo "✅ .env file created (JWT_SECRET acak sudah dibuat)"
     echo ""
     echo "⚠️  IMPORTANT: Please update .env file with your MySQL credentials:"
     echo "   - DB_USER (default: root)"
     echo "   - DB_PASSWORD (your MySQL password)"
     echo "   - DB_NAME (database name, default: absen_digital)"
+    echo "   - GEMINI_API_KEY (opsional untuk fitur AI)"
     echo ""
 fi
 

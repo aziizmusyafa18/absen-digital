@@ -19,7 +19,7 @@ router.get('/anak', authMiddleware, ortuOnly, async (req, res) => {
 
     res.json(ortu.Siswas);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -81,7 +81,7 @@ router.get('/anak/:siswaId/riwayat', authMiddleware, ortuOnly, async (req, res) 
 
     res.json(formattedRiwayat);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -129,7 +129,7 @@ router.get('/anak/:siswaId/statistik', authMiddleware, ortuOnly, async (req, res
 
     res.json(statistik);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 

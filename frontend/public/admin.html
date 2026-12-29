@@ -896,11 +896,10 @@
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/purify.min.js"></script>
-    <script src="js/auth-utils.js"></script>
+    <script src="js/auth-utils.js?v=3.10"></script>
 
     <script>
-        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { token: '', userData: {} };
-        const token = authSession.token;
+        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { userData: {} };
         const userData = authSession.userData;
 
         document.getElementById('user-name').textContent = userData.nama || 'Admin';
@@ -1046,7 +1045,7 @@
         }
 
         const socket = io();
-        socket.emit('join-role', { role: 'admin', userId: userData.id });
+        socket.emit('join-role');
         let lateSoundEnabled = false;
         let absenLoadedOnce = false;
         let absenLastUpdated = '';
@@ -1344,7 +1343,6 @@
             }
             try {
                 const res = await fetch('/api/admin/dashboard', {
-                    headers: { 'Authorization': 'Bearer ' + token }
                 });
                 if (res.status === 401 || res.status === 403) {
                     AuthUtils.redirectToLogin('login.html');
@@ -1649,7 +1647,6 @@
             try {
                 const res = await fetch('/api/auth/profile', {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}` },
                     body: formData
                 });
                 const result = await res.json();
@@ -1678,8 +1675,7 @@
         });
 
         function logout() {
-            localStorage.clear();
-            window.location.href = 'index.html';
+            AuthUtils.logout('index.html');
         }
 
         function showNotification(message, type = 'success') {
@@ -1696,7 +1692,6 @@
             tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div>Memuat antrian...</td></tr>`;
             try {
                 const res = await fetch('/api/admin/notifikasi/preview', {
-                    headers: { 'Authorization': 'Bearer ' + token }
                 });
                 const data = await res.json();
 
@@ -1740,7 +1735,6 @@
                 const res = await fetch('/api/admin/notifikasi/trigger', {
                     method: 'POST',
                     headers: {
-                        'Authorization': 'Bearer ' + token,
                         'Content-Type': 'application/json'
                     }
                 });
@@ -1826,8 +1820,8 @@
             const text = input.value.trim();
             if (!text) return;
 
-            const activeToken = AuthUtils.getValidToken();
-            if (!activeToken) {
+            const sessionUser = AuthUtils.getSessionUser();
+            if (!sessionUser) {
                 addChatMessage('Sesi login Anda telah berakhir. Mengalihkan ke halaman login...', 'ai');
                 setTimeout(() => AuthUtils.redirectToLogin('login.html'), 1000);
                 return;
@@ -1849,7 +1843,6 @@
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${activeToken}`,
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(body)
@@ -1912,7 +1905,6 @@
 
             try {
                 const res = await fetch(`/api/admin/jurnal/${jurnalId}/analisis${force ? '?force=true' : ''}`, {
-                    headers: { 'Authorization': 'Bearer ' + token }
                 });
                 const result = await res.json();
                 if (!result.success) throw new Error(result.error || 'Gagal menganalisis jurnal');
@@ -2081,7 +2073,6 @@
 
             try {
                 const res = await fetch('/api/admin/jurnal-pedagogik/overview?limit=50', {
-                    headers: { 'Authorization': 'Bearer ' + token }
                 });
                 const result = await res.json();
                 if (!result.success) throw new Error(result.error || 'Gagal memuat overview');
@@ -2223,7 +2214,6 @@
 
             try {
                 const res = await fetch('/api/admin/jurnal-analisis-log?' + params.toString(), {
-                    headers: { 'Authorization': 'Bearer ' + token }
                 });
                 const result = await res.json();
                 if (!result.success) throw new Error(result.error || 'Gagal memuat log analisis jurnal');

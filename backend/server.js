@@ -1,10 +1,12 @@
 const fs = require('fs');
 const https = require('https');
 const socketIo = require('socket.io');
+require('dotenv').config();
 const app = require('./app');
 const { sequelize } = require('./models');
 const setupSocket = require('./socket/socketHandler');
-require('dotenv').config();
+const { getAllowedOrigins, isOriginAllowed } = require('./config/cors');
+const { getJwtSecret, parseCookies, AUTH_COOKIE_NAME, verifyAuthToken } = require('./utils/authTokens');
 
 // Inisialisasi WhatsApp Gateway (otomatis terpicu karena index file mengeksekusi client.initialize())
 require('./utils/whatsapp');
@@ -24,10 +26,35 @@ let io = null;
 const setupRealtime = (httpServer) => {
   io = socketIo(httpServer, {
     cors: {
-      origin: "*",
+      origin: getAllowedOrigins(),
+      credentials: true,
       methods: ["GET", "POST"]
+    },
+    allowRequest: (req, callback) => {
+      const origin = req.headers.origin;
+      if (origin && !isOriginAllowed(origin, req)) {
+        return callback('Origin not allowed', false);
+      }
+      return callback(null, true);
     }
   });
+
+  io.use((socket, next) => {
+    try {
+      const cookies = parseCookies(socket.handshake.headers.cookie || '');
+      const token = cookies[AUTH_COOKIE_NAME];
+      if (!token) return next(new Error('Unauthorized'));
+      const user = verifyAuthToken(token);
+      if (user.role !== 'admin' && user.role !== 'guru') {
+        return next(new Error('Forbidden'));
+      }
+      socket.user = { id: user.id, role: user.role, nama: user.nama };
+      next();
+    } catch (error) {
+      next(new Error('Unauthorized'));
+    }
+  });
+
   setupSocket(io);
   app.set('io', io);
 };
@@ -130,6 +157,8 @@ const initializeDatabase = async () => {
 
 // Start server
 const startServer = async () => {
+  // Gagal cepat jika rahasia JWT belum dikonfigurasi dengan benar
+  getJwtSecret();
   await initializeDatabase();
 
   if (useHttps) {

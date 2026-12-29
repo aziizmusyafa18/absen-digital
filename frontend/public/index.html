@@ -90,7 +90,7 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/purify.min.js"></script>
-    <script src="js/auth-utils.js"></script>
+    <script src="js/auth-utils.js?v=3.10"></script>
 
     <!-- Login Script -->
     <script>
@@ -107,7 +107,6 @@
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses...';
 
-            console.log('Attempting login to:', `${API_URL}/auth/login/guru`);
             try {
                 const response = await fetch(`${API_URL}/auth/login/guru`, {
                     method: 'POST',
@@ -117,17 +116,11 @@
                     body: JSON.stringify({ username, password })
                 });
 
-                console.log('Response status:', response.status);
                 const data = await response.json();
-                console.log('Response data:', data);
 
                 if (response.ok && data.success && data.user) {
-                    localStorage.setItem('token', data.token);
-                    localStorage.setItem('userData', JSON.stringify(data.user));
+                    AuthUtils.saveSessionUser(data.user);
 
-                    // Beri info ke console untuk debug
-                    console.log('Login success, redirecting...');
-                    
                     // Coba tampilkan alert jika container ada, tapi jangan sampai crash
                     showAlert('success', 'Login berhasil! Mengalihkan...');
 
@@ -170,14 +163,10 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            const token = AuthUtils.getValidToken();
-            const user = localStorage.getItem('userData');
-            if (token && user) {
-                try {
-                    const userData = JSON.parse(user);
-                    if (userData.role === 'admin') window.location.href = 'admin.html';
-                    else if (userData.role === 'guru') window.location.href = 'guru.html';
-                } catch (e) { AuthUtils.clearAuthStorage(); }
+            const userData = AuthUtils.getSessionUser();
+            if (userData) {
+                if (userData.role === 'admin') window.location.href = 'admin.html';
+                else if (userData.role === 'guru') window.location.href = 'guru.html';
             }
         });
     </script>

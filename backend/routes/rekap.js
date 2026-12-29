@@ -219,7 +219,7 @@ router.get('/harian', authMiddleware, adminOnly, async (req, res) => {
 
     } catch (error) {
         console.error('Rekap harian error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -345,7 +345,7 @@ router.get('/export/excel', authMiddleware, adminOnly, async (req, res) => {
 
     } catch (error) {
         console.error('Export Excel error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -569,12 +569,12 @@ router.get('/bulanan', authMiddleware, adminOnly, async (req, res) => {
 
     } catch (error) {
         console.error('Rekap bulanan error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
 // EXPORT REKAP NILAI BULANAN (PER MATA PELAJARAN)
-router.get('/export/nilai-bulanan/excel', authMiddleware, async (req, res) => {
+router.get('/export/nilai-bulanan/excel', authMiddleware, adminOnly, async (req, res) => {
     try {
         const { bulan, kelas_id, mata_pelajaran } = req.query;
         if (!kelas_id || typeof mata_pelajaran !== 'string' || typeof bulan !== 'string' || !mata_pelajaran || !bulan) {
@@ -697,7 +697,7 @@ router.get('/export/nilai-bulanan/excel', authMiddleware, async (req, res) => {
 
     } catch (error) {
         console.error('Export rekap nilai error:', error);
-        res.status(500).json({ success: false, error: 'Gagal membuat rekap nilai: ' + error.message });
+        res.status(500).json({ success: false, error: 'Gagal membuat rekap nilai' });
     }
 });
 
@@ -798,7 +798,7 @@ router.get('/export/bulanan/excel', authMiddleware, adminOnly, async (req, res) 
 
     } catch (error) {
         console.error('Export bulanan Excel error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -829,12 +829,12 @@ router.get('/filter-options', authMiddleware, adminOnly, async (req, res) => {
         });
     } catch (error) {
         console.error('Filter options error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
 // Get Mapel options for filter
-router.get('/filter-options/mapel', authMiddleware, async (req, res) => {
+router.get('/filter-options/mapel', authMiddleware, adminOnly, async (req, res) => {
     try {
         const { kelas_id, bulan } = req.query;
         if (!kelas_id || typeof bulan !== 'string' || !bulan) {
@@ -861,7 +861,7 @@ router.get('/filter-options/mapel', authMiddleware, async (req, res) => {
         res.json({ success: true, data: mapelList });
     } catch (error) {
         console.error('Filter mapel options error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -949,7 +949,7 @@ router.get('/menyeluruh', authMiddleware, adminOnly, async (req, res) => {
         });
     } catch (error) {
         console.error('Rekap menyeluruh error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 // Rekap per kelas - detail semua siswa dalam satu kelas dengan persentase
@@ -1125,7 +1125,7 @@ router.get('/per-kelas/:kelas_id', authMiddleware, adminOnly, async (req, res) =
         });
     } catch (error) {
         console.error('Rekap per kelas error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -1195,7 +1195,7 @@ router.post('/peringatan-dini/bulanan', authMiddleware, adminOnly, async (req, r
 
     } catch (error) {
         console.error('Error early warning:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -1213,7 +1213,7 @@ const {
  * GET: Analisis Pola Absensi Individual Siswa (4 Minggu Terakhir via Gemini AI)
  * Untuk Guru BK / Wali Kelas / Admin
  */
-router.get('/pola-absen/analisis-siswa/:siswa_id', authMiddleware, async (req, res) => {
+router.get('/pola-absen/analisis-siswa/:siswa_id', authMiddleware, adminOnly, async (req, res) => {
     try {
         const { siswa_id } = req.params;
         const weeks = parseInt(req.query.weeks) || 4;
@@ -1227,7 +1227,7 @@ router.get('/pola-absen/analisis-siswa/:siswa_id', authMiddleware, async (req, r
         });
     } catch (error) {
         console.error('[API Pola Absen Siswa] Error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -1235,7 +1235,7 @@ router.get('/pola-absen/analisis-siswa/:siswa_id', authMiddleware, async (req, r
  * GET: Analisis Pola Absensi Satu Kelas (Peringatan Dini Siswa Berisiko Kolektif)
  * Mengidentifikasi siswa risiko TINGGI/SEDANG yang memerlukan intervensi BK / Wali Kelas
  */
-router.get('/pola-absen/analisis-kelas/:kelas_id', authMiddleware, async (req, res) => {
+router.get('/pola-absen/analisis-kelas/:kelas_id', authMiddleware, adminOnly, async (req, res) => {
     try {
         const { kelas_id } = req.params;
         const weeks = parseInt(req.query.weeks) || 4;
@@ -1248,14 +1248,14 @@ router.get('/pola-absen/analisis-kelas/:kelas_id', authMiddleware, async (req, r
         });
     } catch (error) {
         console.error('[API Pola Absen Kelas] Error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
 /**
  * POST: Kirim Pesan Rekomendasi/Peringatan AI ke WhatsApp Orang Tua Siswa Berisiko
  */
-router.post('/pola-absen/kirim-wa', authMiddleware, async (req, res) => {
+router.post('/pola-absen/kirim-wa', authMiddleware, adminOnly, async (req, res) => {
     try {
         const { siswa_id, pesan, no_hp_ortu } = req.body;
         if (!pesan) {
@@ -1281,7 +1281,7 @@ router.post('/pola-absen/kirim-wa', authMiddleware, async (req, res) => {
         });
     } catch (error) {
         console.error('[API Kirim WA Peringatan Pola] Error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 

@@ -447,10 +447,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/purify.min.js"></script>
-    <script src="js/auth-utils.js"></script>
+    <script src="js/auth-utils.js?v=3.10"></script>
     <script>
-        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { token: '', userData: {} };
-        const token = authSession.token;
+        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { userData: {} };
         const userData = authSession.userData;
         let activeTab = 'harian';
 
@@ -632,7 +631,6 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
                     },
                     body: JSON.stringify({
                         bulan,
@@ -664,7 +662,7 @@
 
         async function loadFilterOptions() {
             try {
-                const res = await fetch('/api/rekap/filter-options', { headers: { 'Authorization': `Bearer ${token}` } });
+                const res = await fetch('/api/rekap/filter-options');
                 const result = await res.json();
                 if (result.success) {
                     const populate = (id, list) => {
@@ -733,7 +731,6 @@
 
             try {
                 const res = await fetch(`/api/rekap/pola-absen/analisis-kelas/${kelasId}?weeks=${weeks}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
                 });
                 const result = await res.json();
 
@@ -969,7 +966,6 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
                     },
                     body: JSON.stringify({
                         siswa_id: selectedSiswaPola.siswa_id,
@@ -1006,7 +1002,7 @@
                 if (jurId) url += `&jurusan_id=${jurId}`;
                 if (kelId) url += `&kelas_id=${kelId}`;
                 
-                const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
+                const res = await fetch(url);
                 const result = await res.json();
                 
                 if (result.success) {
@@ -1083,7 +1079,7 @@
                 if (jurId) url += `&jurusan_id=${jurId}`;
                 if (kelId) url += `&kelas_id=${kelId}`;
                 
-                const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
+                const res = await fetch(url);
                 const result = await res.json();
                 
                 if (result.success) {
@@ -1144,7 +1140,7 @@
             const tanggal = document.getElementById('filter-tanggal').value;
             const jurId = document.getElementById('filter-jurusan').value;
             const kelId = document.getElementById('filter-kelas').value;
-            let url = `/api/rekap/export/excel?tanggal=${tanggal}&token=${token}`;
+            let url = `/api/rekap/export/excel?tanggal=${tanggal}`;
             if (jurId) url += `&jurusan_id=${jurId}`;
             if (kelId) url += `&kelas_id=${kelId}`;
             window.open(url, '_blank');
@@ -1155,7 +1151,7 @@
             const tahun = document.getElementById('filter-tahun').value;
             const jurId = document.getElementById('filter-jurusan-bulanan').value;
             const kelId = document.getElementById('filter-kelas-bulanan').value;
-            let url = `/api/rekap/export/bulanan/excel?bulan=${bulan}&tahun=${tahun}&token=${token}`;
+            let url = `/api/rekap/export/bulanan/excel?bulan=${bulan}&tahun=${tahun}`;
             if (jurId) url += `&jurusan_id=${jurId}`;
             if (kelId) url += `&kelas_id=${kelId}`;
             window.open(url, '_blank');
@@ -1210,7 +1206,6 @@
             try {
                 const res = await fetch('/api/auth/profile', {
                     method: 'PUT',
-                    headers: { 'Authorization': `Bearer ${token}` },
                     body: formData
                 });
                 const result = await res.json();
@@ -1233,7 +1228,7 @@
             }
         });
 
-        function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+        function logout() { AuthUtils.logout('index.html'); }
 
         function showNotification(message, type = 'success') {
             document.getElementById('notification-message').textContent = message;

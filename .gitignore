@@ -33,5 +33,13 @@ build/
 *.tmp
 *.temp
 
-# Uploads (optional - uncomment if you don't want to commit user uploads)
-# backend/uploads/
+# Uploads (data siswa & foto profil tidak boleh masuk repositori)
+backend/uploads/
+
+# Biner & konfigurasi lokal
+cloudflared.exe
+.claude/
+
+# Test artifacts
+test-results/
+coverage/

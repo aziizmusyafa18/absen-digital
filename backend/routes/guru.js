@@ -1,6 +1,6 @@
 const express = require("express");
 const { Op, col, fn } = require("sequelize");
-const { authMiddleware } = require("../middleware/auth");
+const { authMiddleware, staffOnly } = require("../middleware/auth");
 const {
   Kelas,
   Siswa,
@@ -12,6 +12,7 @@ const {
   Nilai,
 } = require("../models");
 const router = express.Router();
+router.use(authMiddleware, staffOnly);
 const { TTLCache } = require("../utils/aiClient");
 
 const workspaceCache = new TTLCache(100);
@@ -154,7 +155,7 @@ router.get("/kelas", authMiddleware, async (req, res) => {
     res.json(kelasData);
   } catch (error) {
     console.error("[GET /api/guru/kelas] Error:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -541,7 +542,7 @@ router.get("/workspace", authMiddleware, async (req, res) => {
     res.json({ ...wsPayload, cached: false });
   } catch (error) {
     console.error("[GET /api/guru/workspace] Error:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -554,7 +555,7 @@ router.get("/settings", authMiddleware, async (req, res) => {
     });
     res.json(guru);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -577,7 +578,7 @@ router.get("/kelas/:kelasId/siswa", authMiddleware, async (req, res) => {
     });
     res.json(siswa);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -619,6 +620,31 @@ router.post("/absen", authMiddleware, async (req, res) => {
       return res.status(403).json({
         error: "Anda tidak memiliki akses untuk mengabsen kelas ini. Hubungi admin untuk penugasan kelas.",
       });
+    }
+
+    const allowedStatuses = new Set(["hadir", "izin", "sakit", "tanpa_ket"]);
+    const absenSiswaIds = [];
+    for (const item of siswa_list) {
+      const sid = parseInt(item && item.siswa_id, 10);
+      if (!sid || !item || !allowedStatuses.has(item.status)) {
+        await t.rollback();
+        return res.status(400).json({ error: "Data absensi siswa tidak valid." });
+      }
+      absenSiswaIds.push(sid);
+    }
+    const uniqueAbsenSiswaIds = [...new Set(absenSiswaIds)];
+    if (uniqueAbsenSiswaIds.length !== absenSiswaIds.length) {
+      await t.rollback();
+      return res.status(400).json({ error: "Terdapat siswa duplikat dalam daftar absensi." });
+    }
+    const siswaDiKelas = await Siswa.findAll({
+      where: { id: { [Op.in]: uniqueAbsenSiswaIds }, kelas_id },
+      attributes: ["id"],
+      raw: true,
+    });
+    if (siswaDiKelas.length !== uniqueAbsenSiswaIds.length) {
+      await t.rollback();
+      return res.status(403).json({ error: "Terdapat siswa yang bukan anggota kelas ini." });
     }
 
     const guru = await Guru.findByPk(req.user.id);
@@ -733,7 +759,7 @@ router.post("/absen", authMiddleware, async (req, res) => {
       await t.rollback();
     }
     console.error("=== ABSEN SUBMISSION ERROR ===", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -795,7 +821,7 @@ router.get("/riwayat", authMiddleware, async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -809,46 +835,71 @@ router.post("/nilai", authMiddleware, async (req, res) => {
     if (
       !kelas_id ||
       typeof mata_pelajaran !== "string" ||
+      !mata_pelajaran.trim() ||
       !Array.isArray(nilai_list) ||
       nilai_list.length === 0
     ) {
-      throw new Error(
-        "Data tidak lengkap: kelas_id, mata_pelajaran, dan nilai_list wajib diisi.",
-      );
+      await t.rollback();
+      return res.status(400).json({
+        success: false,
+        error: "Data tidak lengkap: kelas_id, mata_pelajaran, dan nilai_list wajib diisi.",
+      });
     }
 
-    const nilaiPromises = nilai_list.map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const parsedNilai = parseFloat(item.nilai);
-      // Skip if value is null, empty, or not a valid number
-      if (item.nilai === null || item.nilai === "" || isNaN(parsedNilai)) {
-        return null;
-      }
+    const allowedKelas = await canGuruAccessKelas(req.user.id, kelas_id, req.user.role);
+    if (!allowedKelas) {
+      await t.rollback();
+      return res.status(403).json({ success: false, error: "Anda tidak memiliki akses ke kelas ini." });
+    }
 
-      // Optional: server-side range check, though model validation should also handle it
+    const validEntries = [];
+    for (const item of nilai_list) {
+      if (!item || typeof item !== "object") continue;
+      const siswaId = parseInt(item.siswa_id, 10);
+      const parsedNilai = parseFloat(item.nilai);
+      if (!siswaId || item.nilai === null || item.nilai === "" || isNaN(parsedNilai)) continue;
       if (parsedNilai < 0 || parsedNilai > 100) {
-        // We can choose to throw an error or just skip this invalid entry
         console.warn(
           `Skipping invalid score value: ${item.nilai} for siswa_id: ${item.siswa_id}`,
         );
-        return null;
+        continue;
       }
+      validEntries.push({ siswaId, parsedNilai, keterangan: item.keterangan });
+    }
 
-      return Nilai.create(
+    if (validEntries.length === 0) {
+      await t.rollback();
+      return res.status(400).json({ success: false, error: "Tidak ada data nilai yang valid." });
+    }
+
+    const siswaIds = [...new Set(validEntries.map((entry) => entry.siswaId))];
+    const siswaKelas = await Siswa.findAll({
+      where: { id: { [Op.in]: siswaIds }, kelas_id },
+      attributes: ["id"],
+      raw: true,
+    });
+    const allowedSiswaIds = new Set(siswaKelas.map((s) => Number(s.id)));
+    if (validEntries.some((entry) => !allowedSiswaIds.has(entry.siswaId))) {
+      await t.rollback();
+      return res.status(403).json({ success: false, error: "Terdapat siswa yang bukan anggota kelas ini." });
+    }
+
+    const nilaiPromises = validEntries.map((entry) =>
+      Nilai.create(
         {
           guru_id,
           kelas_id,
-          siswa_id: item.siswa_id,
-          mata_pelajaran,
-          nilai: parsedNilai,
-          keterangan: item.keterangan || `Penilaian ${mata_pelajaran}`,
+          siswa_id: entry.siswaId,
+          mata_pelajaran: mata_pelajaran.trim(),
+          nilai: entry.parsedNilai,
+          keterangan: entry.keterangan || `Penilaian ${mata_pelajaran.trim()}`,
           tanggal: new Date(),
         },
         { transaction: t },
-      );
-    });
+      ),
+    );
 
-    await Promise.all(nilaiPromises.filter((p) => p !== null));
+    await Promise.all(nilaiPromises);
 
     await t.commit();
     workspaceCache.clearPrefix(`ws:${guru_id}:`);
@@ -892,7 +943,7 @@ router.get("/riwayat-nilai", authMiddleware, async (req, res) => {
       .status(500)
       .json({
         message: "Gagal memuat riwayat nilai",
-        error: error.message,
+        error: "Terjadi kesalahan pada server",
       });
   }
 });
@@ -1022,7 +1073,7 @@ router.get("/export-nilai", authMiddleware, async (req, res) => {
     res.end();
   } catch (error) {
     console.error("Error exporting nilai:", error);
-    res.status(500).send("Gagal mengekspor data: " + error.message);
+    res.status(500).send("Gagal mengekspor data");
   }
 });
 
@@ -1057,7 +1108,7 @@ router.post("/jurnal/preview-analisis", authMiddleware, async (req, res) => {
     });
   } catch (error) {
     console.error("[JIM Preview Error]:", error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1118,7 +1169,7 @@ router.get("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
     });
   } catch (error) {
     console.error("[JIM Guru Analisis Error]:", error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1167,7 +1218,7 @@ router.post("/jurnal/:id/analisis", authMiddleware, async (req, res) => {
     });
   } catch (error) {
     console.error("[JIM Guru Re-Analisis Error]:", error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1276,7 +1327,7 @@ router.post("/pola-absen/kirim-wa", authMiddleware, async (req, res) => {
     });
   } catch (error) {
     console.error("[POST /api/guru/pola-absen/kirim-wa] Error:", error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 

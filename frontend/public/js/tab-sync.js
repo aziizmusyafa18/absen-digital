@@ -91,8 +91,8 @@ function initStorageSync() {
         if (event.key === null) {
             // localStorage was cleared (logout)
             window.location.reload();
-        } else if (event.key === 'token' && !event.newValue) {
-            // Token was removed
+        } else if (event.key === 'userData' && !event.newValue) {
+            // Session user was removed (logout di tab lain)
             window.location.href = 'index.html';
         }
     });

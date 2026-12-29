@@ -6,7 +6,6 @@
   'use strict';
 
   const API_BASE = '/api/guru';
-  const TOKEN_KEY = 'token';
 
   const ATTENDANCE_STATUSES = [
     { value: 'hadir', label: 'Hadir', badge: 'badge-success', icon: 'bi-check-circle-fill' },
@@ -58,28 +57,26 @@
     return target.startsWith('#') ? $(target) : document.getElementById(target);
   };
 
-  function getToken() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    return token && token !== 'null' && token !== 'undefined' ? token : null;
-  }
-
   async function apiFetch(path, options = {}, baseUrl = API_BASE) {
-    const token = getToken();
     const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
     const headers = {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(options.headers || {}),
     };
-    if (token) headers.Authorization = 'Bearer ' + token;
 
     const res = await fetch(baseUrl + path, {
       ...options,
       headers,
+      credentials: 'same-origin',
     });
 
     if (res.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('userData');
+      if (window.AuthUtils && typeof window.AuthUtils.clearAuthStorage === 'function') {
+        window.AuthUtils.clearAuthStorage({ notifyServer: false });
+      } else {
+        localStorage.removeItem('token');
+        localStorage.removeItem('userData');
+      }
       window.location.href = 'login.html';
       throw new Error('Session expired');
     }
@@ -443,14 +440,10 @@
     try {
       if (!window.AuthUtils || typeof window.AuthUtils.requireAuth !== 'function') {
         // Fallback minimal jika auth-utils gagal dimuat
-        const token = getToken();
-        if (!token) {
-          window.location.href = 'login.html';
-          return false;
-        }
         let userData = {};
         try { userData = JSON.parse(localStorage.getItem('userData') || '{}'); } catch (e) { userData = {}; }
-        if (userData.role && userData.role !== 'guru') {
+        const expired = typeof userData.sessionExpiresAt === 'number' && userData.sessionExpiresAt <= Date.now();
+        if (!userData || !userData.role || expired || userData.role !== 'guru') {
           window.location.href = 'login.html';
           return false;
         }
@@ -2390,13 +2383,10 @@
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Mengunduh...';
 
     try {
-      var token = getToken();
       var url = API_BASE + '/export-nilai?jenis=bulanan&kelas_id=' + encodeURIComponent(kelasId) + '&bulan=' + encodeURIComponent(bulan);
       if (mapel) url += '&mata_pelajaran=' + encodeURIComponent(mapel);
 
-      var res = await fetch(url, {
-        headers: token ? { Authorization: 'Bearer ' + token } : {},
-      });
+      var res = await fetch(url, { credentials: 'same-origin' });
 
       if (!res.ok) {
         var errText = await res.text();
@@ -2430,13 +2420,16 @@
         .forEach(function (key) { sessionStorage.removeItem(key); });
     } catch (e) {}
     // Selalu bersihkan storage lokal walau AuthUtils gagal dimuat
-    try {
-      localStorage.removeItem('token');
-      localStorage.removeItem('userData');
-    } catch (e) {}
-    if (window.AuthUtils && typeof window.AuthUtils.redirectToLogin === 'function') {
-      window.AuthUtils.redirectToLogin('login.html');
+    if (window.AuthUtils && typeof window.AuthUtils.logout === 'function') {
+      window.AuthUtils.logout('login.html');
     } else {
+      try {
+        localStorage.removeItem('token');
+        localStorage.removeItem('userData');
+      } catch (e) {}
+      try {
+        fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {});
+      } catch (e) {}
       window.location.href = 'login.html';
     }
   }

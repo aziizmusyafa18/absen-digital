@@ -107,7 +107,7 @@ router.post('/whatsapp/logout', authMiddleware, adminOnly, async (req, res) => {
     await logoutWa();
     res.json({ success: true, message: 'WhatsApp Gateway logout. Silakan scan QR code ulang.' });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -117,7 +117,7 @@ router.post('/whatsapp/refresh', authMiddleware, adminOnly, async (req, res) => 
     await refreshQr();
     res.json({ success: true, message: 'WhatsApp Gateway diinisialisasi ulang. Cek status QR.' });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -173,7 +173,7 @@ router.get('/jurnal', authMiddleware, adminOnly, async (req, res) => {
 
     res.json(jurnal);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -236,7 +236,7 @@ router.get('/export', authMiddleware, adminOnly, async (req, res) => {
       message: 'Data berhasil diexport (gunakan library excel untuk download file)'
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -249,7 +249,7 @@ router.get('/guru', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(guru);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -264,7 +264,7 @@ router.get('/siswa', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(siswa);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -322,7 +322,7 @@ router.get('/notifikasi/preview', authMiddleware, adminOnly, async (req, res) =>
       antrian: Object.values(absensiPerSiswa)
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -425,7 +425,7 @@ Instruksi Khusus (SANGAT PENTING):
     });
   } catch (error) {
     console.error('Trigger notifikasi error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -510,7 +510,7 @@ router.get('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) =
     });
   } catch (error) {
     console.error('[JIM Admin Analisis Error]:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -557,7 +557,7 @@ router.post('/jurnal/:id/analisis', authMiddleware, adminOnly, async (req, res) 
     });
   } catch (error) {
     console.error('[JIM Admin Re-Analisis Error]:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -630,7 +630,7 @@ router.get('/jurnal-analisis-log', authMiddleware, adminOnly, async (req, res) =
     });
   } catch (error) {
     console.error('[JIM Log List Error]:', error);
-    res.status(500).json({ success: false, error: 'Gagal memuat log analisis jurnal: ' + error.message });
+    res.status(500).json({ success: false, error: 'Gagal memuat log analisis jurnal' });
   }
 });
 
@@ -655,7 +655,7 @@ router.get('/jurnal-pedagogik/overview', authMiddleware, adminOnly, async (req, 
     });
   } catch (error) {
     console.error('[JIM Kurikulum Overview Error]:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
   }
 });
 

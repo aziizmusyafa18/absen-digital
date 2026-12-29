@@ -75,8 +75,8 @@
 * **Export Rekap Kehadiran**: Unduh laporan kehadiran dalam format Excel dengan filter tanggal dan kelas.
 
 ### 👨‍👩‍👦 Portal Publik & Orang Tua
-* **Cek Kehadiran Mandiri**: Pencarian riwayat kehadiran siswa berdasarkan NIS atau Nama.
-* **Dashboard Orang Tua**: Tampilan riwayat kehadiran harian siswa, mata pelajaran yang dipelajari, status kehadiran, dan foto kegiatan KBM.
+* **Cek Kehadiran Mandiri**: Pencarian riwayat kehadiran siswa berdasarkan NIS (pencarian publik ala PDDIKTI: NIS exact, data minimal, rate limit ketat).
+* **Dashboard Orang Tua**: Tampilan riwayat kehadiran harian siswa, mata pelajaran yang dipelajari, dan status kehadiran.
 * **Chatbot Publik Terbatas**: Setelah siswa ditemukan, orang tua dapat menanyakan kehadiran, izin, sakit, alpa, dan keterlambatan tanpa login. Nilai dan catatan guru tidak dibuka di mode publik.
 * **Pemberitahuan WhatsApp Otomatis**: Menerima laporan rekap ketidakhadiran harian personal dari sekolah.
 
@@ -163,7 +163,7 @@ Modul evaluasi pedagogik jurnal KBM berbasis arsitektur **3 Lapis**:
 ### 3. 💬 Chatbot Asisten AI Akademik
 * Widget chatbot interaktif di dashboard guru untuk menjawab pertanyaan seputar kehadiran, keaktifan, materi, dan nilai siswa.
 * Natural language query dengan bearer token authentication untuk guru/admin.
-* **Mode publik terbatas** di portal orang tua: tanpa token, wajib menyertakan `siswa_id` dari hasil pencarian dan hanya menjawab kehadiran/kedisiplinan; nilai dan catatan guru ditolak.
+* **Mode publik terbatas** di portal orang tua: tanpa login, wajib menyertakan `student_token` bertanda tangan dari hasil pencarian NIS dan hanya menjawab kehadiran/kedisiplinan; nilai dan catatan guru ditolak.
 * Dilengkapi *guardrails* akademik ketat yang menolak pertanyaan di luar topik sekolah (hiburan, resep, politik, dll.) dengan santun.
 * Responsive positioning (bottom-right desktop, above bottom nav mobile).
 
@@ -409,7 +409,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     A["POST /api/chatbot/ask"] --> B["optionalAuth<br/>token valid? "]
-    B -->|"tidak ada token"| PUB["Mode publik terbatas<br/>wajib siswa_id dari pencarian"]
+    B -->|"tidak ada token"| PUB["Mode publik terbatas<br/>wajib student_token dari pencarian NIS"]
     PUB --> PUB1["Tolak pertanyaan nilai / catatan guru"]
     PUB1 --> PUB2["Ambil absensi 30 hari<br/>hitung hadir/izin/sakit/alpa/terlambat"]
     PUB2 --> PUB3["Gemini dengan PUBLIC_SYSTEM_PROMPT"]
@@ -586,7 +586,7 @@ Struktur relasi tabel utama dalam ADINDA:
 Endpoints untuk CRUD data master, monitoring real-time, WhatsApp gateway, dan insight kurikulum.
 
 ### Portal Orang Tua (`/api/ortu`)
-Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa. Memerlukan token dengan role `ortu` (atau `orang_tua`); portal publik saat ini memakai `/api/public/search/:query`.
+Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa. Memerlukan token dengan role `ortu` (atau `orang_tua`); portal publik memakai `/api/public/search/:nis` (NIS exact).
 
 | Endpoint | Method | Auth | Fungsi |
 |----------|--------|------|--------|
@@ -597,10 +597,10 @@ Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa. Memerlukan toke
 ### Portal Publik (`/api/public`)
 | Endpoint | Method | Auth | Fungsi |
 |----------|--------|------|--------|
-| `/search/:query` | GET | – | Cari siswa berdasarkan nama/NIS + statistik kehadiran bulan ini |
+| `/search/:nis` | GET | – | Cari siswa berdasarkan **NIS exact** (format tervalidasi, rate limit ketat) → data minimal + `student_token` berlaku 30 menit |
 
 ### Chatbot (`/api/chatbot`)
-* `POST /ask` — Natural language query. Dengan bearer token: akses data akademik sesuai role. Tanpa token: mode publik terbatas, wajib menyertakan `siswa_id`, dan hanya menjawab informasi kehadiran (nilai & catatan guru tidak dibuka).
+* `POST /ask` — Natural language query. Dengan cookie sesi/bearer token: akses data akademik sesuai role. Tanpa login: mode publik terbatas, **wajib menyertakan `student_token`** hasil pencarian NIS (bukan `siswa_id` bebas), dan hanya menjawab informasi kehadiran (nilai & catatan guru tidak dibuka).
 
 ---
 
@@ -632,6 +632,7 @@ npm install
 
 ```dotenv
 PORT=3000
+NODE_ENV=development
 
 # Database (sesuaikan dengan server MySQL Anda)
 DB_HOST=<host_database>
@@ -639,13 +640,32 @@ DB_USER=<user_database>
 DB_PASSWORD=<password_database>
 DB_NAME=<nama_database>
 
-# JWT (gunakan string acak yang panjang dan rahasia)
+# JWT (wajib string acak minimal 32 karakter)
 JWT_SECRET=<jwt_secret_anda>
+
+# Keamanan sesi & CORS
+# COOKIE_SECURE: kosong = true di production; false hanya untuk HTTP lokal non-localhost
+COOKIE_SECURE=
+# TRUST_PROXY: setel 1 hanya bila di balik reverse proxy tepercaya (cloudflared/nginx)
+TRUST_PROXY=false
+# CORS_ORIGINS: origin cross-origin diizinkan (pisahkan koma); same-origin selalu boleh
+CORS_ORIGINS=
 
 # Google Gemini AI
 GEMINI_API_KEY=<gemini_api_key_anda>
 GEMINI_MODEL=gemini-2.5-flash
+
+# Docker Compose MySQL (wajib untuk docker compose)
+MYSQL_DATABASE=absen_digital
+MYSQL_ROOT_PASSWORD=<password_root_kuat>
+MYSQL_USER=dbabsen
+MYSQL_PASSWORD=<password_db_kuat>
 ```
+
+> **Keamanan:** Sesi login disimpan di cookie `httpOnly` (SameSite=Strict). Endpoint publik
+> (`/api/public/search/:nis` dan chatbot mode publik) hanya menerima pencarian **NIS exact**
+> dan mengembalikan data minimal; chatbot publik memerlukan token siswa bertanda tangan yang
+> berlaku singkat dari hasil pencarian.
 
 ### 4. Setup Database & Migrasi
 
@@ -696,13 +716,15 @@ node test-pattern-ai.js
 
 ## 🔑 Akun Default
 
-Setelah database siap, gunakan akun berikut untuk masuk:
+Password tidak lagi di-hardcode. Sebelum menjalankan `npm run seed`, atur password melalui
+environment `SEED_ADMIN_PASSWORD` dan `SEED_GURU_PASSWORD` (wajib di production, minimal 8 karakter).
+Di development tanpa env tersebut, seed membuat password acak yang tidak ditampilkan di log.
 
-| Role | Username / NIP | Password | Akses Halaman |
+| Role | Username | Password | Akses Halaman |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html` |
-| **Guru** | `123456` (NIP Guru) | `password` | `guru.html` |
-| **Publik / Ortu** | *(Tanpa Login)* | - | `ortu.html` |
+| **Admin** | `admin` | dari `SEED_ADMIN_PASSWORD` | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html` |
+| **Guru** | `sari` / `budi` / `ani` | dari `SEED_GURU_PASSWORD` | `guru.html` |
+| **Publik / Ortu** | *(Tanpa Login)* | - | `ortu.html` (pencarian NIS) |
 
 ---
 

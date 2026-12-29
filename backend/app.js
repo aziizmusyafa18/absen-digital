@@ -1,14 +1,35 @@
 const express = require('express');
-const cors = require('cors');
 const path = require('path');
 const zlib = require('zlib');
 const { rateLimit } = require('express-rate-limit');
 require('dotenv').config();
 const { apiLimiter } = require('./middleware/rateLimit');
+const { corsMiddleware } = require('./config/cors');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('json escape', true);
+
+// Konfigurasi trust proxy eksplisit; default false agar X-Forwarded-For tidak bisa dipalsukan.
+// Setel TRUST_PROXY=1 (jumlah hop) hanya jika aplikasi berada di balik reverse proxy tepercaya.
+if (process.env.TRUST_PROXY !== undefined) {
+  const raw = String(process.env.TRUST_PROXY).trim().toLowerCase();
+  if (raw === 'true') app.set('trust proxy', true);
+  else if (/^[1-9]\d*$/.test(raw)) app.set('trust proxy', Number(raw));
+  else app.set('trust proxy', false);
+} else {
+  app.set('trust proxy', false);
+}
+
+// Security headers dasar
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(self)');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  next();
+});
 
 // Gzip compression untuk respons JSON berukuran >= 1KB
 app.use((req, res, next) => {
@@ -54,9 +75,9 @@ app.use((req, res, next) => {
 
 // Middleware
 app.use(apiLimiter);
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(corsMiddleware);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Middleware untuk Socket.io
 app.use((req, res, next) => {
@@ -74,8 +95,8 @@ app.use(express.static(path.join(__dirname, '../frontend/public'), {
     }
   }
 }));
-// Serve uploaded files
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '1h' }));
+// Hanya foto profil yang dilayani publik; file import/spreadsheet tidak boleh dapat diakses langsung
+app.use('/uploads/profiles', express.static(path.join(__dirname, 'uploads/profiles'), { maxAge: '1h' }));
 
 // Routes
 const authRoutes = require('./routes/auth');
@@ -115,7 +136,26 @@ app.get('/api/health', (req, res) => {
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  if (res.headersSent) return next(err);
+
+  if (err && err.name === 'MulterError') {
+    const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return res.status(status).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Ukuran file terlalu besar' : 'File upload tidak valid' });
+  }
+
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Format request tidak valid' });
+  }
+
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Ukuran request terlalu besar' });
+  }
+
+  if (err && String(err.message || '').startsWith('Hanya file')) {
+    return res.status(400).json({ error: 'Jenis file tidak diizinkan' });
+  }
+
+  console.error(err && err.stack ? err.stack : err);
   res.status(500).json({ error: 'Something went wrong!' });
 });
 

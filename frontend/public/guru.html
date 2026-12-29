@@ -19,23 +19,16 @@
     <script>
         (function () {
             try {
-                var token = localStorage.getItem('token');
-                if (!token || token === 'null' || token === 'undefined') return;
-                var parts = token.split('.');
-                if (parts.length !== 3) return;
-                var payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-                if (payload && typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) return;
                 var rawUser = localStorage.getItem('userData');
-                if (rawUser) {
-                    var user = JSON.parse(rawUser);
-                    if (user && user.role && user.role !== 'guru') return;
-                }
-                var headers = { 'Authorization': 'Bearer ' + token };
+                if (!rawUser) return;
+                var user = JSON.parse(rawUser);
+                if (!user || !user.role || user.role !== 'guru') return;
+                if (typeof user.sessionExpiresAt === 'number' && user.sessionExpiresAt <= Date.now()) return;
                 window.__adindaPrefetch = {
-                    workspace: fetch('/api/guru/workspace', { headers: headers })
+                    workspace: fetch('/api/guru/workspace')
                         .then(function (r) { return r.ok ? r.json() : null; })
                         .catch(function () { return null; }),
-                    kelas: fetch('/api/guru/kelas', { headers: headers })
+                    kelas: fetch('/api/guru/kelas')
                         .then(function (r) { return r.ok ? r.json() : null; })
                         .catch(function () { return null; })
                 };
@@ -1232,8 +1225,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
     <script src="js/purify.min.js" defer></script>
-    <script src="js/auth-utils.js?v=2.8" defer></script>
-    <script src="js/guru-workspace.js?v=3.2" defer></script>
+    <script src="js/auth-utils.js?v=3.10" defer></script>
+    <script src="js/guru-workspace.js?v=3.10" defer></script>
     
     <script>
         // ========================================
@@ -1347,8 +1340,8 @@
             const text = input.value.trim();
             if (!text) return;
 
-            const activeToken = window.AuthUtils ? window.AuthUtils.getValidToken() : localStorage.getItem('token');
-            if (!activeToken) {
+            const sessionUser = window.AuthUtils ? window.AuthUtils.getSessionUser() : null;
+            if (!sessionUser) {
                 appendChatMessage('Sesi login Anda berakhir. Silakan login kembali.', 'ai');
                 return;
             }
@@ -1375,7 +1368,6 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + activeToken
                     },
                     body: JSON.stringify(payload)
                 });

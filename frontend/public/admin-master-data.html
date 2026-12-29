@@ -583,10 +583,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/purify.min.js"></script>
-    <script src="js/auth-utils.js"></script>
+    <script src="js/auth-utils.js?v=3.10"></script>
     <script>
-        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { token: '', userData: {} };
-        const token = authSession.token;
+        const authSession = AuthUtils.requireAuth('admin', 'login.html') || { userData: {} };
         const userData = authSession.userData;
         let currentTab = 'jurusan';
         let dataStore = { jurusan: [], kelas: [], siswa: [], guru: [] };
@@ -688,7 +687,7 @@
         async function apiCall(endpoint, method = 'GET', body = null) {
             const options = {
                 method,
-                headers: { 'Authorization': `Bearer ${token}` }
+                headers: {}
             };
             if (body) {
                 options.headers['Content-Type'] = 'application/json';
@@ -931,7 +930,7 @@
             const fotoInput = document.getElementById('siswa-foto');
             if (fotoInput.files[0]) formData.append('foto', fotoInput.files[0]);
             try {
-                const res = await fetch(`/api/master-data/siswa${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: formData });
+                const res = await fetch(`/api/master-data/siswa${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: formData });
                 if (!res.ok) throw new Error();
                 modals.siswa.hide(); loadData('siswa'); showNotification('Data disimpan');
             } catch (e) { showNotification('Gagal menyimpan', 'error'); }
@@ -1015,7 +1014,7 @@
             importType = type;
             document.getElementById('import-modal-title').textContent = `Import Data ${type.charAt(0).toUpperCase() + type.slice(1)}`;
             document.getElementById('import-file').value = '';
-            document.getElementById('download-template-link').href = `/api/import/template/${type}?token=${token}`;
+            document.getElementById('download-template-link').href = `/api/import/template/${type}`;
             modals.import.show();
         }
 
@@ -1027,7 +1026,7 @@
             const btn = document.getElementById('btn-do-import');
             btn.disabled = true; btn.textContent = 'Mengimport...';
             try {
-                const res = await fetch(`/api/import/${importType}`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: formData });
+                const res = await fetch(`/api/import/${importType}`, { method: 'POST', body: formData });
                 const result = await res.json();
                 if (res.ok) { showNotification(`Import berhasil: ${result.imported} data.`); modals.import.hide(); loadData(importType); }
                 else throw new Error(result.error);
@@ -1035,7 +1034,7 @@
             finally { btn.disabled = false; btn.textContent = 'Proses Import'; }
         }
 
-        function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+        function logout() { AuthUtils.logout('index.html'); }
     </script>
     
     <!-- Mobile Bottom Navigation -->

@@ -134,11 +134,11 @@
         <div class="search-container shadow-lg mb-5">
             <div class="text-center mb-4">
                 <i class="bi bi-person-search text-primary fs-1 mb-3"></i>
-                <h5 class="fw-bold">Cari Data Siswa</h5>
-                <p class="small text-muted">Masukkan Nama Lengkap atau NIS siswa</p>
+                <h5 class="fw-bold">Cari Data Kehadiran Siswa</h5>
+                <p class="small text-muted">Masukkan NIS siswa (pencarian publik berbasis NIS, data ditampilkan terbatas)</p>
             </div>
             <div class="position-relative">
-                <input type="text" id="searchInput" class="form-control search-input-lg" placeholder="Contoh: Budi Santoso atau 22230101" autocomplete="off">
+                <input type="text" id="searchInput" class="form-control search-input-lg" placeholder="Contoh: 2021001" autocomplete="off" inputmode="text" maxlength="30">
             </div>
             
             <div id="loadingState" class="text-center p-5 d-none">
@@ -215,14 +215,16 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/purify.min.js"></script>
-    <script src="js/auth-utils.js"></script>
+    <script src="js/auth-utils.js?v=3.10"></script>
     <script>
         let searchTimeout;
         let currentStudent = null;
+        const STATUS_LABELS = { hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', tanpa_ket: 'Alpha' };
+
         document.getElementById('searchInput').addEventListener('input', e => {
             const query = e.target.value.trim();
             clearTimeout(searchTimeout);
-            if (query.length < 3) return resetUI();
+            if (query.length < 4) return resetUI();
             searchTimeout = setTimeout(() => searchStudent(query), 500);
         });
 
@@ -230,9 +232,11 @@
             toggleStates('loading');
             try {
                 const res = await fetch(`/api/public/search/${encodeURIComponent(q)}`);
-                if (!res.ok) throw new Error(res.status === 404 ? 'Siswa tidak ditemukan' : 'Terjadi kesalahan sistem');
-                const data = await res.json();
-                displayData(data);
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(payload.error || (res.status === 404 ? 'Siswa tidak ditemukan' : 'Terjadi kesalahan sistem'));
+                }
+                displayData(payload);
             } catch (err) {
                 document.getElementById('errorMessage').textContent = err.message;
                 toggleStates('error');
@@ -240,35 +244,33 @@
         }
 
         function displayData(data) {
-            currentStudent = { id: data.id, nama: data.nama };
+            currentStudent = { token: data.student_token, nama: data.nama, nis: data.nis };
             document.getElementById('studentName').textContent = data.nama;
             document.getElementById('studentNis').textContent = data.nis;
             document.getElementById('studentKelas').textContent = data.kelas;
             document.getElementById('statHadir').textContent = data.hadir;
             document.getElementById('statIzin').textContent = data.izin;
             document.getElementById('statAlpha').textContent = data.alpha;
-            
-            // Handle Photo
-            const avatarIcon = document.getElementById('student-avatar-icon');
-            const avatarImg = document.getElementById('student-avatar-img');
-            if (data.foto) {
-                avatarImg.src = `/${data.foto}`;
-                avatarImg.classList.remove('d-none');
-                avatarIcon.classList.add('d-none');
-            } else {
-                avatarImg.classList.add('d-none');
-                avatarIcon.classList.remove('d-none');
-            }
 
             const tbody = document.getElementById('attendanceTableBody');
-            tbody.innerHTML = DOMPurify.sanitize(data.riwayat.map(item => `
-                <tr>
-                    <td>${new Date(item.tanggal).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'})}</td>
+            const rowsHtml = (data.riwayat || []).map(item => {
+                const statusLabel = STATUS_LABELS[item.status] || item.status;
+                const badgeClass = item.status === 'hadir' ? 'badge-success' : (item.status === 'izin' || item.status === 'sakit') ? 'badge-warning' : 'badge-danger';
+                const tanggal = item.tanggal ? new Date(item.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+                return `<tr>
+                    <td>${tanggal}</td>
                     <td class="small">${item.mapel}</td>
-                    <td><span class="badge ${item.status === 'hadir' ? 'badge-success' : item.status === 'izin' ? 'badge-warning' : 'badge-danger'}">${item.status}</span></td>
-                </tr>
-            `).join('') || '<tr><td colspan="3" class="text-center p-4 opacity-50">Belum ada data</td></tr>', { ADD_ATTR: ['onclick'] });
-            
+                    <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="3" class="text-center p-4 opacity-50">Belum ada data</td></tr>';
+            const clean = DOMPurify.sanitize(`<table><tbody>${rowsHtml}</tbody></table>`, { WHOLE_DOCUMENT: true });
+            const doc = new DOMParser().parseFromString(clean, 'text/html');
+            const cleanTbody = doc.querySelector('tbody');
+            tbody.innerHTML = '';
+            if (cleanTbody) {
+                Array.from(cleanTbody.children).forEach((row) => tbody.appendChild(document.importNode(row, true)));
+            }
+
             toggleStates('data');
         }
 
@@ -347,8 +349,7 @@
             const text = input.value.trim();
             if (!text) return;
 
-            const activeToken = AuthUtils.getValidToken();
-            if (!activeToken && !currentStudent) {
+            if (!currentStudent || !currentStudent.token) {
                 addChatMessage('Silakan cari data siswa terlebih dahulu pada kolom pencarian, lalu tanyakan kehadirannya kepada saya.', 'ai');
                 return;
             }
@@ -365,12 +366,11 @@
             document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
 
             try {
-                const body = activeToken ? { message: text } : { message: text, siswa_id: currentStudent.id };
-                const headers = { 'Content-Type': 'application/json' };
-                if (activeToken) headers['Authorization'] = `Bearer ${activeToken}`;
+                const body = { message: text, student_token: currentStudent.token };
                 const res = await fetch('/api/chatbot/ask', {
                     method: 'POST',
-                    headers,
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
                     body: JSON.stringify(body)
                 });
 
@@ -379,6 +379,11 @@
 
                 if (res.ok) {
                     const data = await res.json();
+                    if (data.needStudent) {
+                        resetUI();
+                        addChatMessage(data.reply, 'ai', data.options);
+                        return;
+                    }
                     addChatMessage(data.reply, 'ai', data.options);
                     if (!data.isAcademic) {
                         chatUnreadCount++;
@@ -388,10 +393,8 @@
                 } else {
                     const err = await res.json().catch(() => ({}));
                     if (res.status === 401) {
-                        if (activeToken) AuthUtils.clearAuthStorage();
-                        addChatMessage('Sesi login Anda tidak valid atau telah berakhir. Silakan login kembali terlebih dahulu.', 'ai');
-                    } else if (res.status === 404) {
-                        addChatMessage(err.error || 'Data siswa tidak ditemukan. Silakan cari ulang.', 'ai');
+                        resetUI();
+                        addChatMessage(err.error || 'Sesi pencarian siswa telah berakhir. Silakan cari ulang NIS siswa.', 'ai');
                     } else {
                         addChatMessage('Maaf, terjadi kesalahan: ' + (err.error || 'tidak diketahui'), 'ai');
                     }

@@ -40,7 +40,11 @@ const storage = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, 'import-' + uniqueSuffix + path.extname(file.originalname));
+        const allowedExt = ['.xlsx', '.xls', '.csv'];
+        const ext = allowedExt.includes(path.extname(file.originalname).toLowerCase())
+            ? path.extname(file.originalname).toLowerCase()
+            : '.xlsx';
+        cb(null, 'import-' + uniqueSuffix + ext);
     }
 });
 
@@ -50,12 +54,12 @@ const upload = multer({
         const allowedTypes = [
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'application/vnd.ms-excel',
-            'text/csv'
+            'text/csv',
+            'application/octet-stream'
         ];
-        if (allowedTypes.includes(file.mimetype) ||
-            file.originalname.endsWith('.xlsx') ||
-            file.originalname.endsWith('.xls') ||
-            file.originalname.endsWith('.csv')) {
+        const ext = path.extname(file.originalname).toLowerCase();
+        const allowedExt = ['.xlsx', '.xls', '.csv'];
+        if (allowedTypes.includes(file.mimetype) && allowedExt.includes(ext)) {
             cb(null, true);
         } else {
             cb(new Error('Hanya file Excel (.xlsx, .xls) atau CSV yang diizinkan'), false);
@@ -264,7 +268,7 @@ router.post('/parse', importLimiter, authMiddleware, adminOnly, upload.single('f
         if (req.file) {
             safeUnlinkUpload(req.file.path);
         }
-        res.status(500).json({ success: false, error: 'Gagal membaca file: ' + error.message });
+        res.status(500).json({ success: false, error: 'Gagal membaca file' });
     }
 });
 
@@ -482,7 +486,7 @@ router.post('/process', importLimiter, authMiddleware, adminOnly, async (req, re
 
     } catch (error) {
         console.error('Import error:', error);
-        res.status(500).json({ success: false, error: 'Gagal import data: ' + error.message });
+        res.status(500).json({ success: false, error: 'Gagal import data' });
     }
 });
 
@@ -498,7 +502,7 @@ router.post('/cancel', authMiddleware, adminOnly, async (req, res) => {
 
         res.json({ success: true, message: 'Import dibatalkan' });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 
@@ -554,7 +558,7 @@ router.get('/template/:entityType', authMiddleware, adminOnly, async (req, res) 
 
     } catch (error) {
         console.error('Template error:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Terjadi kesalahan pada server' });
     }
 });
 

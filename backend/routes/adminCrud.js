@@ -17,6 +17,13 @@ const isValidTime = (time) =>
   typeof time === 'string' &&
   /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time);
 
+const IMAGE_MIME_TO_EXT = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp'
+};
+
 // Configure multer for photos
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -28,15 +35,15 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'profile-' + uniqueSuffix + path.extname(file.originalname));
+    const ext = IMAGE_MIME_TO_EXT[file.mimetype] || '.jpg';
+    cb(null, 'profile-' + uniqueSuffix + ext);
   }
 });
 
 const upload = multer({
   storage: storage,
   fileFilter: (req, file, cb) => {
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-    if (allowedTypes.includes(file.mimetype)) {
+    if (Object.prototype.hasOwnProperty.call(IMAGE_MIME_TO_EXT, file.mimetype)) {
       cb(null, true);
     } else {
       cb(new Error('Hanya file gambar yang diizinkan'), false);
@@ -57,7 +64,7 @@ router.get('/jurusan/all', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(jurusan);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -70,7 +77,7 @@ router.get('/jurusan/:id', authMiddleware, adminOnly, async (req, res) => {
     }
     res.json(jurusan);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -97,7 +104,7 @@ router.post('/jurusan', authMiddleware, adminOnly, async (req, res) => {
       data: jurusan
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -131,7 +138,7 @@ router.put('/jurusan/:id', authMiddleware, adminOnly, async (req, res) => {
       data: jurusan
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -161,7 +168,7 @@ router.delete('/jurusan/:id', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -179,7 +186,7 @@ router.get('/guru/all', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(guru);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -197,7 +204,7 @@ router.get('/guru/:id', authMiddleware, adminOnly, async (req, res) => {
 
     res.json(guru);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -258,7 +265,7 @@ router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (re
     });
   } catch (error) {
     if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -340,7 +347,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
     });
   } catch (error) {
     if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -387,7 +394,7 @@ router.delete('/guru/:id', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -437,7 +444,7 @@ router.post('/guru/sync-kelas/:id', authMiddleware, adminOnly, async (req, res) 
   } catch (error) {
     await t.rollback();
     console.error('Sync error:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -458,7 +465,7 @@ router.get('/siswa/all', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(siswa);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -479,7 +486,7 @@ router.get('/siswa/:id', authMiddleware, adminOnly, async (req, res) => {
 
     res.json(siswa);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -540,7 +547,7 @@ router.post('/siswa', authMiddleware, adminOnly, upload.single('foto'), async (r
     });
   } catch (error) {
     if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -622,7 +629,7 @@ router.put('/siswa/:id', authMiddleware, adminOnly, upload.single('foto'), async
     });
   } catch (error) {
     if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -663,7 +670,7 @@ router.delete('/siswa/:id', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -683,7 +690,7 @@ router.get('/kelas/all', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(kelas);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -733,7 +740,7 @@ router.post('/kelas', authMiddleware, adminOnly, async (req, res) => {
       data: kelasWithJurusan
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -803,7 +810,7 @@ router.put('/kelas/:id', authMiddleware, adminOnly, async (req, res) => {
       data: kelasWithJurusan
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -843,7 +850,7 @@ router.delete('/kelas/:id', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -869,7 +876,7 @@ router.get('/guru-kelas/all', authMiddleware, adminOnly, async (req, res) => {
     });
     res.json(guruKelas);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -886,7 +893,7 @@ router.get('/guru-kelas/guru/:guruId', authMiddleware, adminOnly, async (req, re
     res.json(guruKelas);
   } catch (error) {
     console.error('Error in guru-kelas endpoint:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -920,7 +927,7 @@ router.post('/guru-kelas', authMiddleware, adminOnly, async (req, res) => {
       data: guruKelas
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -949,7 +956,7 @@ router.put('/guru-kelas/:id', authMiddleware, adminOnly, async (req, res) => {
       data: guruKelas
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -973,7 +980,7 @@ router.delete('/guru-kelas/:id', authMiddleware, adminOnly, async (req, res) => 
       message: 'Guru berhasil dihapus dari kelas'
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1007,7 +1014,7 @@ router.delete('/jurusan/all', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1035,7 +1042,7 @@ router.delete('/guru/all', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1060,7 +1067,7 @@ router.delete('/siswa/all', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
@@ -1085,7 +1092,7 @@ router.delete('/kelas/all', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     await t.rollback();
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 

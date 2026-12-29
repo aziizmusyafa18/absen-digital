@@ -1,5 +1,7 @@
 const express = require('express');
 const { optionalAuth } = require('../middleware/auth');
+const { publicChatbotLimiter } = require('../middleware/rateLimit');
+const { verifyPublicStudentToken } = require('../utils/authTokens');
 const {
   Siswa,
   OrangTua,
@@ -410,7 +412,7 @@ function buildDeterministicPublicReply(siswaData, absensiList, message) {
 }
 
 async function handlePublicAsk(req, res, reqStartedAt) {
-  const { message, siswa_id } = req.body || {};
+  const { message, student_token } = req.body || {};
 
   if (typeof message !== 'string' || message.trim() === '') {
     return res.status(400).json({ error: 'Pesan tidak boleh kosong' });
@@ -435,13 +437,24 @@ async function handlePublicAsk(req, res, reqStartedAt) {
     });
   }
 
-  const siswaId = parseInt(siswa_id, 10);
-  if (!siswaId) {
+  if (!student_token) {
     return res.json({
       reply: 'Silakan cari data siswa terlebih dahulu pada kolom pencarian, lalu tanyakan kehadirannya kepada saya.',
       isAcademic: true,
       needStudent: true,
       response_time_ms: Date.now() - reqStartedAt
+    });
+  }
+
+  let siswaId;
+  try {
+    const tokenPayload = verifyPublicStudentToken(student_token);
+    siswaId = parseInt(tokenPayload.siswa_id, 10);
+    if (!siswaId) throw new Error('invalid siswa id');
+  } catch (tokenError) {
+    return res.status(401).json({
+      error: 'Sesi pencarian siswa tidak valid atau sudah berakhir. Silakan cari ulang data siswa.',
+      code: 'INVALID_STUDENT_TOKEN'
     });
   }
 
@@ -467,7 +480,6 @@ async function handlePublicAsk(req, res, reqStartedAt) {
       isAcademic: true,
       isGreeting: true,
       siswa: {
-        id: siswaData.id,
         nama: siswaData.nama,
         nis: siswaData.nis,
         kelas: kelasNama
@@ -525,7 +537,6 @@ Pertanyaan pengguna: ${trimmedMsg}`;
     isAcademic: true,
     source,
     siswa: {
-      id: siswaData.id,
       nama: siswaData.nama,
       nis: siswaData.nis,
       kelas: kelasNama
@@ -542,7 +553,7 @@ Pertanyaan pengguna: ${trimmedMsg}`;
 }
 
 // POST /api/chatbot/ask
-router.post('/ask', optionalAuth, async (req, res) => {
+router.post('/ask', optionalAuth, publicChatbotLimiter, async (req, res) => {
   const reqStartedAt = Date.now();
   try {
     if (!req.user) {
@@ -806,7 +817,7 @@ Pertanyaan pengguna: ${trimmedMsg}`;
 
   } catch (error) {
     console.error('[Chatbot] Error:', error);
-    res.status(500).json({ error: 'Terjadi kesalahan server: ' + error.message });
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 

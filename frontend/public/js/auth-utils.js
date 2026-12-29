@@ -1,57 +1,67 @@
 /**
- * Shared client-side JWT validation and session expiry helpers.
+ * Shared client-side session helpers.
+ * Token JWT disimpan di cookie httpOnly (tidak dapat dibaca JavaScript).
+ * localStorage hanya menyimpan profil non-sensitif untuk kebutuhan tampilan.
  */
 (function (global) {
-    function parseJwtPayload(token) {
-        if (!token || typeof token !== 'string') return null;
-        const parts = token.split('.');
-        if (parts.length !== 3) return null;
+    const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+    function getSessionUser() {
+        let userData = null;
         try {
-            const base64Url = parts[1];
-            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-            const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-            const jsonPayload = decodeURIComponent(
-                atob(padded)
-                    .split('')
-                    .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-                    .join('')
-            );
-            return JSON.parse(jsonPayload);
+            userData = JSON.parse(localStorage.getItem('userData') || 'null');
         } catch (e) {
+            userData = null;
+        }
+
+        if (!userData || typeof userData !== 'object' || !userData.role) {
             return null;
         }
-    }
 
-    function isTokenValid(token) {
-        if (!token || token === 'null' || token === 'undefined') return false;
-        const payload = parseJwtPayload(token);
-        if (!payload || typeof payload !== 'object') return false;
-        if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
-            return false;
+        if (typeof userData.sessionExpiresAt === 'number' && userData.sessionExpiresAt <= Date.now()) {
+            clearAuthStorage();
+            return null;
         }
-        return true;
+
+        return userData;
     }
 
-    function clearAuthStorage() {
+    function clearAuthStorage(options = {}) {
+        try {
+            localStorage.removeItem('token');
+            localStorage.removeItem('userData');
+        } catch (e) {}
+
+        if (options.notifyServer !== false && typeof global.fetch === 'function') {
+            try {
+                global.fetch('/api/auth/logout', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    keepalive: true
+                }).catch(() => {});
+            } catch (e) {}
+        }
+    }
+
+    function saveSessionUser(user) {
+        if (!user || typeof user !== 'object') return null;
+        const stored = {
+            ...user,
+            sessionExpiresAt: Date.now() + SESSION_MAX_AGE_MS
+        };
+        localStorage.setItem('userData', JSON.stringify(stored));
         localStorage.removeItem('token');
-        localStorage.removeItem('userData');
-    }
-
-    function getValidToken() {
-        const token = localStorage.getItem('token');
-        if (!isTokenValid(token)) {
-            if (token !== null) {
-                clearAuthStorage();
-            }
-            return null;
-        }
-        return token;
+        return stored;
     }
 
     function redirectToLogin(loginUrl = 'login.html') {
         clearAuthStorage();
-        window.location.href = loginUrl;
+        global.location.href = loginUrl;
+    }
+
+    function logout(redirectUrl = 'index.html') {
+        clearAuthStorage();
+        global.location.href = redirectUrl;
     }
 
     let fetchInterceptorInstalled = false;
@@ -66,12 +76,13 @@
             const response = await originalFetch(input, init);
             const url = typeof input === 'string' ? input : (input && input.url) || '';
             const isLoginEndpoint = url.includes('/api/auth/login');
+            const isLogoutEndpoint = url.includes('/api/auth/logout');
 
-            if (response.status === 401 && !isLoginEndpoint && !isRedirecting) {
+            if (response.status === 401 && !isLoginEndpoint && !isLogoutEndpoint && !isRedirecting) {
                 isRedirecting = true;
-                clearAuthStorage();
+                clearAuthStorage({ notifyServer: false });
                 setTimeout(() => {
-                    window.location.href = loginUrl;
+                    global.location.href = loginUrl;
                 }, 400);
             }
             return response;
@@ -79,22 +90,17 @@
     }
 
     function requireAuth(requiredRole = null, loginUrl = 'login.html') {
-        const token = getValidToken();
-        let userData = {};
-        try {
-            userData = JSON.parse(localStorage.getItem('userData') || '{}');
-        } catch (e) {
-            userData = {};
-        }
-
-        if (!token) {
+        const userData = getSessionUser();
+        if (!userData) {
             redirectToLogin(loginUrl);
             return null;
         }
 
         if (requiredRole && userData.role !== requiredRole) {
             if (userData.role === 'guru') {
-                window.location.href = 'guru.html';
+                global.location.href = 'guru.html';
+            } else if (userData.role === 'admin') {
+                global.location.href = 'admin.html';
             } else {
                 redirectToLogin(loginUrl);
             }
@@ -102,14 +108,14 @@
         }
 
         installAuthFetchInterceptor(loginUrl);
-        return { token, userData };
+        return { userData };
     }
 
     global.AuthUtils = {
-        parseJwtPayload,
-        isTokenValid,
+        getSessionUser,
+        saveSessionUser,
         clearAuthStorage,
-        getValidToken,
+        logout,
         redirectToLogin,
         installAuthFetchInterceptor,
         requireAuth
