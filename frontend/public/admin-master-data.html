@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ADINDA - Master Data</title>
+    <link rel="icon" type="image/png" href="img/logo.png">
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
@@ -11,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400..800&family=Source+Serif+4:opsz,wght@8..60,400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link href="css/style.css?v=3.2" rel="stylesheet">
+    <link href="css/style.css?v=3.9" rel="stylesheet">
     <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
@@ -719,6 +720,14 @@
             });
         }
 
+        // DOMPurify drops tr/td from bare fragments, so sanitize rows inside a full table.
+        function sanitizeTableRow(html) {
+            const clean = DOMPurify.sanitize(`<table><tbody><tr>${html}</tr></tbody></table>`, { WHOLE_DOCUMENT: true, ADD_ATTR: ['onclick'] });
+            const doc = new DOMParser().parseFromString(clean, 'text/html');
+            const row = doc.querySelector('tbody tr');
+            return row ? row.innerHTML : '';
+        }
+
         function renderTable(type, data) {
             const tbody = document.getElementById(`${type}-tbody`);
             tbody.innerHTML = '';
@@ -729,9 +738,9 @@
             data.forEach((item, index) => {
                 const tr = document.createElement('tr');
                 if (type === 'jurusan') {
-                    tr.innerHTML = DOMPurify.sanitize(`<td>${index + 1}</td><td class="fw-bold">${item.nama}</td><td>${item.singkatan || '-'}</td><td>${item.deskripsi || '-'}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editJurusan(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('jurusan', ${item.id})"><i class="bi bi-trash"></i></button></td>`, { ADD_ATTR: ['onclick'] });
+                    tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td class="fw-bold">${item.nama}</td><td>${item.singkatan || '-'}</td><td>${item.deskripsi || '-'}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editJurusan(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('jurusan', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
                 } else if (type === 'kelas') {
-                    tr.innerHTML = DOMPurify.sanitize(`<td>${index + 1}</td><td class="fw-bold">${item.nama}</td><td>${item.tingkat}</td><td>${item.Jurusan ? item.Jurusan.nama : '-'}</td><td>${item.tahun_ajaran}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editKelas(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('kelas', ${item.id})"><i class="bi bi-trash"></i></button></td>`, { ADD_ATTR: ['onclick'] });
+                    tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td class="fw-bold">${item.nama}</td><td>${item.tingkat}</td><td>${item.Jurusan ? item.Jurusan.nama : '-'}</td><td>${item.tahun_ajaran}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editKelas(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('kelas', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
                 } else if (type === 'siswa') {
                     const kelasNama = item.Kelas?.nama || item.kelas?.nama || item.Kela?.nama || item.kela?.nama || '-';
                     let jenisKelamin = '-';
@@ -741,9 +750,9 @@
                         else if (kLower === 'p' || kLower === 'perempuan') jenisKelamin = 'Perempuan';
                         else if (!/^\d+$/.test(item.kelamin) && item.kelamin !== item.nis) jenisKelamin = item.kelamin;
                     }
-                    tr.innerHTML = DOMPurify.sanitize(`<td>${index + 1}</td><td>${item.nis}</td><td class="fw-bold">${item.nama}</td><td>${kelasNama}</td><td>${jenisKelamin}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editSiswa(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('siswa', ${item.id})"><i class="bi bi-trash"></i></button></td>`, { ADD_ATTR: ['onclick'] });
+                    tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td>${item.nis}</td><td class="fw-bold">${item.nama}</td><td>${kelasNama}</td><td>${jenisKelamin}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editSiswa(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('siswa', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
                 } else if (type === 'guru') {
-                    tr.innerHTML = DOMPurify.sanitize(`<td>${index + 1}</td><td>${item.nip}</td><td class="fw-bold">${item.nama}</td><td>${item.mapel || item.mata_pelajaran_utama}</td><td>${item.jam_mulai ? item.jam_mulai.slice(0, 5) : '-'}</td><td>${item.role}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editGuru(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('guru', ${item.id})"><i class="bi bi-trash"></i></button></td>`, { ADD_ATTR: ['onclick'] });
+                    tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td>${item.nip}</td><td class="fw-bold">${item.nama}</td><td>${item.mapel || item.mata_pelajaran_utama || '-'}</td><td>${item.jam_mulai ? item.jam_mulai.slice(0, 5) : '-'}</td><td>${item.role}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editGuru(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('guru', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
                 }
                 tbody.appendChild(tr);
             });
