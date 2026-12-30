@@ -240,8 +240,8 @@ async function initializeWhatsApp() {
 
   // Mode 1: headless (default) — QR akan muncul langsung di UI, tidak ada window Chrome
   console.log('🚀 Memulai WhatsApp Gateway (mode headless)...');
-  // Selalu gunakan clientId unik untuk menghindari Windows file lock pada session lama
-  const headlessClientId = 'absen-digital-wa-' + Date.now();
+  // Client ID tetap agar sesi WhatsApp tersimpan dan dipakai ulang setelah restart
+  const headlessClientId = 'absen-digital-wa';
   activeClient = createClient(headlessDefault, headlessClientId);
 
   const headlessResult = await waitInit(activeClient);
@@ -251,11 +251,18 @@ async function initializeWhatsApp() {
     return;
   }
 
+  // Timeout hanya berarti QR belum dipindai; biarkan client tetap hidup menunggu scan dari dashboard admin
+  if (headlessResult === 'timeout') {
+    console.log('ℹ️  Menunggu scan QR WhatsApp di dashboard admin (gateway tetap berjalan).');
+    return;
+  }
+
   const errMsg = headlessResult && headlessResult.message ? headlessResult.message : String(headlessResult);
   console.warn(`⚠️  Headless gagal: ${errMsg}`);
 
-  // Mode 2: headed — buka window Chrome nyata untuk scan QR
-  if (headlessDefault && chromePath) {
+  // Mode 2: headed — hanya jika ada display (Windows / Linux desktop dengan DISPLAY)
+  const canOpenHeaded = process.platform === 'win32' || Boolean(process.env.DISPLAY);
+  if (headlessDefault && chromePath && canOpenHeaded) {
     console.log('🔄 Mencoba ulang dalam mode headed (Chrome window akan terbuka untuk scan QR)...');
     clearWaSession();
 
