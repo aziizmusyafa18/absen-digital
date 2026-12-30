@@ -607,7 +607,7 @@ Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa. Memerlukan toke
 ## 🚀 Instalasi
 
 ### 1. Prasyarat
-* Node.js v18.0.0 atau lebih tinggi
+* Node.js v20.0.0 atau lebih tinggi
 * MySQL Server (XAMPP, MySQL Installer, atau Docker)
 * Google Chrome (untuk engine WhatsApp-Web.js)
 
@@ -690,6 +690,34 @@ npm run dev
 
 Buka peramban di `http://localhost:3000` untuk mengakses aplikasi.
 
+### 6. Menjalankan dengan Docker Compose
+
+Pastikan `.env` sudah berisi `JWT_SECRET` acak minimal 32 karakter, kredensial database
+aplikasi (`DB_*`), serta kredensial MySQL untuk container (`MYSQL_ROOT_PASSWORD`,
+`MYSQL_USER`, `MYSQL_PASSWORD`). Kredensial MySQL tidak lagi di-hardcode di
+`docker-compose.yml`.
+
+```bash
+# Build image aplikasi dengan perubahan terbaru
+docker compose build app
+
+# Jalankan database + aplikasi di background
+docker compose up -d
+
+# Cek status dan log
+docker compose ps
+docker compose logs -f app
+```
+
+Aplikasi dapat diakses di `http://localhost:3001` (port di-bind ke `127.0.0.1`; gunakan
+reverse proxy seperti cloudflared/nginx untuk akses publik). Di production, sesi memakai
+cookie `Secure`; untuk pengujian HTTP lokal non-localhost setel `COOKIE_SECURE=false` di `.env`.
+Bila berada di balik reverse proxy tepercaya, setel `TRUST_PROXY=1`.
+
+> Jika volume MySQL sudah pernah dibuat dengan password lama, perbarui password user
+> database di dalam container/volume tersebut sebelum mengganti `MYSQL_PASSWORD`, atau
+> inisialisasi ulang volume. Jangan menghapus volume yang berisi data produksi.
+
 ---
 
 ## 🧪 Pengujian Otomatis (Test Suite)
@@ -697,6 +725,9 @@ Buka peramban di `http://localhost:3000` untuk mengakses aplikasi.
 Proyek ini dilengkapi rangkaian pengujian unit dan integrasi mandiri:
 
 ```bash
+# 0. Pengujian keamanan & sintaks (token siswa, cookie, CORS, seluruh JS & skrip inline HTML)
+npm test
+
 # 1. Pengujian ADINDA Journal Intelligence Module (JIM v1.0)
 # Menguji:
 # - Penilaian kekayaan deterministik (Lapis 1) dengan berbagai input
