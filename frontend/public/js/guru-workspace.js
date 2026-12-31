@@ -429,6 +429,12 @@
     const avatarButton = $('#user-avatar-container');
     if (avatarButton) avatarButton.setAttribute('aria-label', 'Buka menu akun ' + name);
     if (avatarImage) avatarImage.alt = 'Foto profil ' + name;
+
+    const isAdmin = state.guru.role === 'admin';
+    ['#sidebar-admin-link', '#account-admin-link'].forEach(function (selector) {
+      const link = $(selector);
+      if (link) link.classList.toggle('d-none', !isAdmin);
+    });
   }
 
   function getProfileImageUrl(photoPath) {
@@ -443,7 +449,7 @@
         let userData = {};
         try { userData = JSON.parse(localStorage.getItem('userData') || '{}'); } catch (e) { userData = {}; }
         const expired = typeof userData.sessionExpiresAt === 'number' && userData.sessionExpiresAt <= Date.now();
-        if (!userData || !userData.role || expired || userData.role !== 'guru') {
+        if (!userData || !userData.role || expired || (userData.role !== 'guru' && userData.role !== 'admin')) {
           window.location.href = 'login.html';
           return false;
         }
@@ -451,7 +457,7 @@
         applyGuruProfile(state.guru);
         return true;
       }
-      const auth = window.AuthUtils.requireAuth('guru', 'login.html');
+      const auth = window.AuthUtils.requireAuth(['guru', 'admin'], 'login.html');
       if (!auth) return false;
       state.guru = auth.userData || null;
       applyGuruProfile(state.guru);
@@ -593,9 +599,18 @@
     if (!container) return;
 
     if (!assignedClasses || assignedClasses.length === 0) {
-      showEmpty(container, 'bi-calendar2-week', 'Belum ada jadwal mengajar', 'Anda belum ditugaskan mengajar kelas mana pun. Hubungi admin sekolah untuk penugasan kelas.', {
-        icon: 'bi-person-gear', label: 'Edit Profil', attrs: 'data-bs-toggle="modal" data-bs-target="#profileModal"'
-      });
+      const isAdmin = state.guru && state.guru.role === 'admin';
+      showEmpty(
+        container,
+        'bi-calendar2-week',
+        'Belum ada jadwal mengajar',
+        isAdmin
+          ? 'Akun admin ini belum memiliki penugasan mengajar. Tambahkan penugasan kelas melalui Master Data untuk mulai mengisi absensi.'
+          : 'Anda belum ditugaskan mengajar kelas mana pun. Hubungi admin sekolah untuk penugasan kelas.',
+        isAdmin ? null : {
+          icon: 'bi-person-gear', label: 'Edit Profil', attrs: 'data-bs-toggle="modal" data-bs-target="#profileModal"'
+        }
+      );
       return;
     }
 

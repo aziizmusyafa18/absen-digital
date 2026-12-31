@@ -102,7 +102,7 @@ const fieldMappings = {
     },
     guru: {
         nip: {
-            label: 'NIP',
+            label: 'NIP (Opsional)',
             required: false,
             patterns: ['nip', 'no_pegawai', 'nomor_pegawai', 'id_guru', 'employee_id']
         },
@@ -407,7 +407,8 @@ router.post('/process', importLimiter, authMiddleware, adminOnly, async (req, re
                     let guru = null;
                     if (nip) {
                         guru = await Guru.findOne({ where: { nip } });
-                    } else if (username) {
+                    }
+                    if (!guru && username) {
                         guru = await Guru.findOne({ where: { username } });
                     }
 
@@ -548,7 +549,7 @@ router.get('/template/:entityType', authMiddleware, adminOnly, async (req, res) 
             sampleData = [
                 ['198501012010011001', 'Sari Indah, S.Pd', 'sari.indah', '', kelasContoh1, 'Matematika', '07:00'],
                 ['198501012010011001', 'Sari Indah, S.Pd', '', '', kelasContoh2, 'Matematika', '09:00'],
-                ['198601012010011002', 'Budi Hartono, M.Pd', 'budi.hartono', '', kelasContoh3, 'Bahasa Inggris', '08:00'],
+                ['', 'Budi Hartono, M.Pd', 'budi.hartono', '', kelasContoh3, 'Bahasa Inggris', '08:00'],
             ];
         }
 

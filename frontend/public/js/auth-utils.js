@@ -96,7 +96,8 @@
             return null;
         }
 
-        if (requiredRole && userData.role !== requiredRole) {
+        const allowedRoles = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
+        if (requiredRole && !allowedRoles.includes(userData.role)) {
             if (userData.role === 'guru') {
                 global.location.href = 'guru.html';
             } else if (userData.role === 'admin') {
@@ -111,6 +112,22 @@
         return { userData };
     }
 
+    async function setupPanelGuruLinks(selector = '[data-panel-guru-link]') {
+        const userData = getSessionUser();
+        if (!userData || userData.role !== 'admin') return;
+        const links = Array.from(document.querySelectorAll(selector));
+        if (!links.length) return;
+
+        try {
+            const response = await fetch('/api/guru/kelas', { credentials: 'same-origin' });
+            if (!response.ok) return;
+            const classes = await response.json();
+            const teaches = Array.isArray(classes) && classes.length > 0;
+            if (!teaches) return;
+            links.forEach((link) => link.classList.remove('d-none'));
+        } catch (e) {}
+    }
+
     global.AuthUtils = {
         getSessionUser,
         saveSessionUser,
@@ -118,6 +135,7 @@
         logout,
         redirectToLogin,
         installAuthFetchInterceptor,
-        requireAuth
+        requireAuth,
+        setupPanelGuruLinks
     };
 })(window);

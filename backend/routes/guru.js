@@ -42,13 +42,13 @@ const { recordJurnalAnalysisLog } = require("../utils/jimAnalysisLogger");
 
 /**
  * Helper untuk memeriksa apakah guru memiliki akses ke kelas tertentu.
- * Jika guru memiliki penugasan di GuruKelas, hanya kelas tersebut yang diizinkan.
- * Jika guru belum memiliki penugasan sama sekali di GuruKelas, fallback ke semua kelas.
+ * Jika memiliki penugasan di GuruKelas, hanya kelas tersebut yang diizinkan.
+ * Guru tanpa penugasan mendapat fallback semua kelas, sedangkan admin
+ * yang mengajar wajib memiliki penugasan GuruKelas untuk membuka Panel Guru.
  */
 async function canGuruAccessKelas(guruId, kelasId, userRole = "guru") {
-  if (userRole === "admin") return true;
   const totalAssigned = await GuruKelas.count({ where: { guru_id: guruId } });
-  if (totalAssigned === 0) return true;
+  if (totalAssigned === 0) return userRole !== "admin";
   const match = await GuruKelas.findOne({
     where: { guru_id: guruId, kelas_id: kelasId },
     attributes: ["id"],
@@ -97,7 +97,7 @@ const isValidTime = (time) =>
   typeof time === "string" &&
   /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time);
 
-// Get semua kelas (fallback to all if no GuruKelas relation exists)
+// Get semua kelas (fallback ke semua kelas untuk guru tanpa penugasan; admin hanya kelas yang ditugaskan)
 router.get("/kelas", authMiddleware, async (req, res) => {
   try {
     const guruId = req.user.id;
@@ -138,8 +138,13 @@ router.get("/kelas", authMiddleware, async (req, res) => {
       }
     });
 
+    // Admin yang mengajar hanya melihat kelas dari penugasan GuruKelas miliknya.
+    const visibleKelas = req.user.role === "admin"
+      ? allKelas.filter((kelas) => assignedSet.has(kelas.id))
+      : allKelas;
+
     // Format response - include mata_pelajaran from GuruKelas or default, prioritize assigned classes
-    const kelasData = allKelas
+    const kelasData = visibleKelas
       .map((kelas) => ({
         id: kelas.id,
         nama: kelas.nama,
@@ -256,8 +261,10 @@ router.get("/workspace", authMiddleware, async (req, res) => {
 
     // Guru tanpa penugasan GuruKelas tetap harus melihat data: fallback ke seluruh kelas
     // (konsisten dengan endpoint /kelas) agar dashboard tidak tampil kosong.
+    // Admin yang mengajar tidak memakai fallback agar akses mengikuti penugasan GuruKelas.
     let usingFallbackClasses = false;
-    if (guruKelasList.length === 0) {
+    const isAdmin = req.user.role === "admin" || guru.role === "admin";
+    if (guruKelasList.length === 0 && !isAdmin) {
       usingFallbackClasses = true;
       const allKelas = await Kelas.findAll({
         attributes: ["id", "nama", "tingkat", "tahun_ajaran"],

@@ -66,6 +66,13 @@
                     </a>
                 </div>
                 
+                <div class="nav-item d-none" data-panel-guru-link>
+                    <a href="guru.html" class="nav-link" title="Buka Panel Guru">
+                        <i class="bi bi-easel"></i>
+                        <span>Panel Guru</span>
+                    </a>
+                </div>
+                
                 <div class="nav-label">Account</div>
                 <div class="nav-item">
                     <a href="#" class="nav-link" onclick="logout()">
@@ -140,10 +147,11 @@
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/purify.min.js"></script>
-    <script src="js/auth-utils.js?v=3.10"></script>
+    <script src="js/auth-utils.js?v=3.11"></script>
 
     <script>
         const authSession = AuthUtils.requireAuth('admin', 'login.html') || { userData: {} };
+        AuthUtils.setupPanelGuruLinks();
         const userData = authSession.userData;
 
         document.getElementById('user-name').textContent = userData.nama || 'Admin';
@@ -374,6 +382,10 @@
         <a href="admin-rekap.html" class="admin-mobile-nav-btn">
             <i class="bi bi-clipboard-data" aria-hidden="true"></i>
             <span>Rekap</span>
+        </a>
+        <a href="guru.html" class="admin-mobile-nav-btn d-none" data-panel-guru-link>
+            <i class="bi bi-easel" aria-hidden="true"></i>
+            <span>Panel Guru</span>
         </a>
         <a href="admin-whatsapp.html" class="admin-mobile-nav-btn active" aria-current="page">
             <i class="bi bi-whatsapp" aria-hidden="true"></i>
