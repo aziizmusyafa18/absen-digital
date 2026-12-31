@@ -22,6 +22,9 @@
 * **Native Camera Integration** - Foto kegiatan KBM langsung dari device camera
 * **Chatbot Portal Orang Tua** - Mode publik terbatas: kehadiran saja setelah siswa ditemukan
 * **AI Reliability** - Cron & trigger WA admin memakai fallback chain, timeout, dan cooldown model
+* **Admin yang Mengajar** - Satu akun `admin` dapat diberi penugasan `guru_kelas`, membuka Panel Guru, dan mengisi absensi tanpa menduplikasi akun. Akses kelas mengikuti penugasan `guru_kelas` miliknya.
+* **NIP Opsional** - Guru non-PNS dapat dibuat tanpa NIP; nilai kosong disimpan sebagai `NULL` dan tetap unik bila diisi.
+* **Import Guru Lebih Akurat** - Import mencocokkan akun berdasarkan NIP lalu username agar penugasan menempel ke akun admin/guru yang sudah ada.
 
 ---
 
@@ -37,6 +40,7 @@
 * **Pengingat & Informasi Dinamis**: Alert otomatis untuk kelas yang belum diabsen, jam belum diatur, atau jurnal yang perlu refleksi lebih mendalam.
 * **Aktivitas Terbaru**: Timeline 8 aktivitas terakhir dari absensi, jurnal, dan input nilai dengan timestamp WIB.
 * **Quick Access Siswa Berisiko**: Shortcut langsung ke analisis pola ketidakhadiran AI untuk intervensi wali kelas dan BK.
+* **Akses Admin yang Mengajar**: Admin yang memiliki penugasan `guru_kelas` dapat membuka Panel Guru dan mengisi absensi/nilai seperti guru. Kelas yang terlihat dan dapat diakses hanya kelas dari penugasannya.
 
 #### **Absensi & Jurnal Mengajar**
 * **Input Absensi Real-Time & Bukti Foto Kamera**: Absensi per mata pelajaran dengan 3 status (Hadir/Izin/Alpha) dilengkapi foto kamera KBM langsung menggunakan Native Camera API.
@@ -70,7 +74,9 @@
 ### 🛠️ Dashboard Admin & Kurikulum
 * **Monitoring Absensi Real-Time**: Pemantauan langsung KBM yang sedang berlangsung melalui WebSocket (Socket.io) dengan peringatan suara (*Text-to-Speech*) otomatis jika guru terlambat masuk kelas.
 * **Insight Jurnal Kurikulum (JIM Overview)**: Rangkuman pedagogik sekolah untuk membaca tren kualitas jurnal, hambatan belajar siswa, aktivitas KBM dominan, dan rekomendasi kebijakan kurikulum tanpa membaca ratusan jurnal secara manual.
-* **Manajemen Data Master Terpadu**: CRUD Kelas, Siswa, Guru, Jurusan, Mata Pelajaran, dan penetapan jadwal `Guru-Kelas` dengan jam wajib masuk per kelas.
+* **Manajemen Data Master Terpadu**: CRUD Kelas, Siswa, Guru, Jurusan, Mata Pelajaran, dan penetapan jadwal `Guru-Kelas` dengan jam wajib masuk per kelas. NIP guru bersifat opsional untuk non-PNS.
+* **Admin yang Mengajar**: Beri penugasan kelas pada akun admin yang juga mengajar lewat Master Data. Menu **Panel Guru** akan muncul di halaman admin dan akses kelas mengikuti penugasan `guru_kelas` tersebut.
+* **Import Excel**: Import guru mencocokkan akun berdasarkan NIP lalu username, sehingga penugasan kelas menempel ke akun admin/guru yang sudah ada tanpa membuat akun duplikat. Template guru memakai kolom `NIP (Opsional)`.
 * **WhatsApp Gateway Management**: Monitor koneksi WhatsApp Web, QR code scanner, trigger rekap manual, dan antrean pengiriman pesan.
 * **Export Rekap Kehadiran**: Unduh laporan kehadiran dalam format Excel dengan filter tanggal dan kelas.
 
@@ -275,7 +281,7 @@ flowchart TB
 
 | Peran | Halaman | Alur utama |
 | :--- | :--- | :--- |
-| **Admin** | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html` | Login → monitoring realtime (Socket.io) → CRUD master data / import Excel → rekap harian & bulanan → insight JIM kurikulum → kelola gateway WhatsApp |
+| **Admin** | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html`, `guru.html` (jika memiliki penugasan mengajar) | Login → monitoring realtime (Socket.io) → CRUD master data / import Excel → rekap harian & bulanan → insight JIM kurikulum → kelola gateway WhatsApp → Panel Guru untuk admin yang mengajar |
 | **Guru** | `guru.html` + `guru-workspace.js` | Login → workspace (jadwal, progres, reminder) → absensi + jurnal (+ foto kamera) → preview & analisis JIM → input/rekap/export nilai → analisis siswa berisiko + kirim WA |
 | **Orang tua / publik** | `ortu.html` | Cari siswa via NIS/nama → lihat statistik & riwayat kehadiran bulan ini → chatbot publik terbatas (kehadiran saja) |
 | **Sistem** | `cron.js`, `whatsapp.js` | Setiap 14:00 rekap ketidakhadiran + deteksi pola → antrean WhatsApp → log pengiriman |
@@ -541,6 +547,8 @@ Struktur relasi tabel utama dalam ADINDA:
 └─────────────────────────────────────────────────────────────┘
 ```
 
+> `Guru.nip` bersifat opsional (`NULL`) untuk guru non-PNS dan tetap unik jika diisi. `Guru.role` membedakan `guru` dan `admin`; admin yang juga mengajar memakai baris `guru` yang sama dengan penugasan kelas di `guru_kelas`.
+
 ---
 
 ## 📡 API Endpoints
@@ -549,7 +557,7 @@ Struktur relasi tabel utama dalam ADINDA:
 
 | Endpoint | Method | Auth | Fungsi |
 |----------|--------|------|--------|
-| `/kelas` | GET | ✓ | Ambil semua kelas (prioritas kelas assigned guru) |
+| `/kelas` | GET | ✓ | Ambil daftar kelas (guru: prioritas kelas yang ditugaskan; admin: hanya kelas dari penugasan `guru_kelas`) |
 | `/workspace` | GET | ✓ | Dashboard ringkasan kerja hari ini (metrics, jadwal, progres, reminders, activity) |
 | `/settings` | GET | ✓ | Settings guru (jam_mulai, nama, nip, mapel, foto) |
 | `/kelas/:kelasId/siswa` | GET | ✓ | Daftar siswa aktif per kelas |
@@ -565,6 +573,8 @@ Struktur relasi tabel utama dalam ADINDA:
 | `/whatsapp/status` | GET | ✓ | Status koneksi WhatsApp gateway |
 | `/pola-absen/kirim-wa` | POST | ✓ | Kirim WA peringatan pola untuk satu siswa |
 | `/kelas/:kelasId/kirim-wa-massal` | POST | ✓ | Kirim WA massal untuk siswa berisiko di kelas |
+
+> Untuk role `admin`, `/kelas` dan `/workspace` hanya memuat kelas dari penugasan `guru_kelas` miliknya. Admin tanpa penugasan mendapat daftar kosong dan akses ke data kelas ditolak (`403`). Guru tanpa penugasan tetap memakai fallback seluruh kelas.
 
 ### Rekap & Pola Absensi (`/api/rekap`)
 
@@ -584,6 +594,14 @@ Struktur relasi tabel utama dalam ADINDA:
 
 ### Portal Admin (`/api/admin`)
 Endpoints untuk CRUD data master, monitoring real-time, WhatsApp gateway, dan insight kurikulum.
+
+### Import Excel (`/api/import`)
+| Endpoint | Method | Auth | Fungsi |
+|----------|--------|------|--------|
+| `/parse` | POST | Admin | Unggah file Excel/CSV dan deteksi kolom otomatis |
+| `/process` | POST | Admin | Proses import dengan mapping terkonfirmasi; akun guru dicocokkan berdasarkan NIP lalu username agar penugasan menempel ke akun yang ada |
+| `/template/:entityType` | GET | Admin | Unduh template Excel (`siswa`/`guru`); template guru memakai kolom `NIP (Opsional)` |
+| `/cancel` | POST | Admin | Batalkan sesi import dan hapus file unggahan |
 
 ### Portal Orang Tua (`/api/ortu`)
 Endpoints untuk dashboard orang tua dan riwayat kehadiran siswa. Memerlukan token dengan role `ortu` (atau `orang_tua`); portal publik memakai `/api/public/search/:nis` (NIS exact).
@@ -753,7 +771,7 @@ Di development tanpa env tersebut, seed membuat password acak yang tidak ditampi
 
 | Role | Username | Password | Akses Halaman |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | dari `SEED_ADMIN_PASSWORD` | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html` |
+| **Admin** | `admin` | dari `SEED_ADMIN_PASSWORD` | `admin.html`, `admin-master-data.html`, `admin-rekap.html`, `admin-whatsapp.html`, dan `guru.html` bila memiliki penugasan mengajar |
 | **Guru** | `sari` / `budi` / `ani` | dari `SEED_GURU_PASSWORD` | `guru.html` |
 | **Publik / Ortu** | *(Tanpa Login)* | - | `ortu.html` (pencarian NIS) |
 

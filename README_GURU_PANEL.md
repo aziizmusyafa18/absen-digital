@@ -14,6 +14,12 @@ URL: http://localhost:3000/guru.html
 Login: [kredensial guru Anda]
 ```
 
+Panel Guru dapat diakses oleh:
+- Akun dengan role `guru`.
+- Akun dengan role `admin` yang memiliki penugasan kelas di `guru_kelas`.
+
+Admin tanpa penugasan kelas tidak melihat menu **Panel Guru** dan tidak dapat mengakses data kelas.
+
 ---
 
 ## 📦 What's Included
@@ -61,6 +67,14 @@ README_GURU_PANEL.md                 ← 🆕 This file
 - Klasifikasi risiko (Tinggi/Sedang/Aman)
 - Rekomendasi intervensi
 - Draft WhatsApp ke orang tua
+
+### 5. Akses Admin yang Mengajar
+- Satu akun `admin` dipakai untuk mengelola sekolah sekaligus mengajar; tidak perlu membuat akun guru duplikat.
+- Berikan penugasan kelas melalui **Master Data → Guru → Edit akun admin → Pengaturan Kelas Mengajar**.
+- Jika admin memiliki penugasan, menu **Panel Guru** muncul di sidebar dan navigasi mobile halaman admin.
+- Admin hanya dapat melihat dan mengakses kelas dari penugasan `guru_kelas` miliknya, bukan seluruh kelas.
+- Import Excel guru mencocokkan akun berdasarkan NIP lalu username sehingga penugasan menempel ke akun admin yang sudah ada.
+- NIP guru non-PNS bersifat opsional.
 
 ---
 
@@ -152,6 +166,11 @@ See `TEST_GURU_PANEL.md` for 112-item checklist
 ### Issue: Jam wajib belum diatur
 **Solution**:
 - Admin set `jam_mulai` di tabel GuruKelas atau Guru
+
+### Issue: Menu Panel Guru tidak muncul di akun admin
+**Check**:
+- Akun admin sudah memiliki penugasan kelas di `guru_kelas`?
+- Tambahkan lewat **Master Data → Guru → Edit akun admin → Pengaturan Kelas Mengajar**, lalu muat ulang halaman admin.
 
 ---
 
