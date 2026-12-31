@@ -17,6 +17,12 @@ const isValidTime = (time) =>
   typeof time === 'string' &&
   /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time);
 
+const normalizeNip = (value) => {
+  if (value === undefined || value === null) return null;
+  const trimmed = String(value).trim();
+  return trimmed === '' ? null : trimmed;
+};
+
 const IMAGE_MIME_TO_EXT = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
@@ -212,6 +218,7 @@ router.get('/guru/:id', authMiddleware, adminOnly, async (req, res) => {
 router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (req, res) => {
   try {
     const { username, password, nama, nip, mapel, jam_mulai, role = 'guru' } = req.body;
+    const normalizedNip = normalizeNip(nip);
 
     if ((jam_mulai && !isValidTime(jam_mulai)) || (role === 'guru' && !isValidTime(jam_mulai))) {
       if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
@@ -219,20 +226,23 @@ router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (re
     }
 
     // Check if username or nip already exists
-    const existingGuru = await Guru.findOne({
-      where: {
-        [Op.or]: [
-          { username },
-          { nip }
-        ]
-      }
-    });
+    const duplicateConditions = [];
+    if (username) duplicateConditions.push({ username });
+    if (normalizedNip) duplicateConditions.push({ nip: normalizedNip });
 
-    if (existingGuru) {
-      if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
-      return res.status(400).json({
-        error: 'Username atau NIP sudah digunakan'
+    if (duplicateConditions.length > 0) {
+      const existingGuru = await Guru.findOne({
+        where: {
+          [Op.or]: duplicateConditions
+        }
       });
+
+      if (existingGuru) {
+        if (req.file) safeUnlinkUpload(req.file.path, 'profiles');
+        return res.status(400).json({
+          error: 'Username atau NIP sudah digunakan'
+        });
+      }
     }
 
     // Hash password
@@ -242,7 +252,7 @@ router.post('/guru', authMiddleware, adminOnly, upload.single('foto'), async (re
       username,
       password: hashedPassword,
       nama,
-      nip,
+      nip: normalizedNip,
       mapel,
       jam_mulai: jam_mulai || null,
       role
@@ -274,6 +284,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
   try {
     const { id } = req.params;
     const { username, password, nama, nip, mapel, jam_mulai, role } = req.body;
+    const normalizedNip = nip !== undefined ? normalizeNip(nip) : null;
 
     const guru = await Guru.findByPk(id);
 
@@ -293,13 +304,14 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
     }
 
     // Check if username or nip already exists (exclude current guru)
-    if (username || nip) {
+    const duplicateConditions = [];
+    if (username) duplicateConditions.push({ username });
+    if (normalizedNip) duplicateConditions.push({ nip: normalizedNip });
+
+    if (duplicateConditions.length > 0) {
       const existingGuru = await Guru.findOne({
         where: {
-          [Op.or]: [
-            { username },
-            { nip }
-          ],
+          [Op.or]: duplicateConditions,
           id: { [Op.ne]: id }
         }
       });
@@ -316,7 +328,7 @@ router.put('/guru/:id', authMiddleware, adminOnly, upload.single('foto'), async 
     const updateData = {};
     if (username) updateData.username = username;
     if (nama) updateData.nama = nama;
-    if (nip) updateData.nip = nip;
+    if (nip !== undefined) updateData.nip = normalizedNip;
     if (mapel) updateData.mapel = mapel;
     if (jam_mulai !== undefined) updateData.jam_mulai = jam_mulai || null;
     if (role) updateData.role = role;

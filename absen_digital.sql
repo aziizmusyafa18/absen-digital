@@ -94,7 +94,7 @@ CREATE TABLE `guru` (
   `username` varchar(255) NOT NULL,
   `password` varchar(255) NOT NULL,
   `nama` varchar(255) NOT NULL,
-  `nip` varchar(255) NOT NULL,
+  `nip` varchar(255) DEFAULT NULL,
   `mapel` varchar(255) NOT NULL,
   `jam_mulai` time DEFAULT NULL,
   `role` enum('guru','admin') DEFAULT 'guru',

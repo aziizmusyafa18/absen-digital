@@ -23,7 +23,8 @@ const Guru = sequelize.define('Guru', {
   nip: {
     type: DataTypes.STRING,
     unique: true,
-    allowNull: false
+    allowNull: true,
+    defaultValue: null
   },
   mapel: {
     type: DataTypes.STRING,

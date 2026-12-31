@@ -473,8 +473,9 @@
                                 <input type="text" class="form-control" id="guru-nama" required>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label class="form-label">NIP</label>
-                                <input type="text" class="form-control" id="guru-nip" required>
+                                <label class="form-label">NIP (Opsional)</label>
+                                <input type="text" class="form-control" id="guru-nip" placeholder="Kosongkan jika non-PNS">
+                                <small class="text-muted">Kosongkan jika guru non-PNS.</small>
                             </div>
                         </div>
                         <div class="row">
@@ -751,7 +752,7 @@
                     }
                     tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td>${item.nis}</td><td class="fw-bold">${item.nama}</td><td>${kelasNama}</td><td>${jenisKelamin}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editSiswa(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('siswa', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
                 } else if (type === 'guru') {
-                    tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td>${item.nip}</td><td class="fw-bold">${item.nama}</td><td>${item.mapel || item.mata_pelajaran_utama || '-'}</td><td>${item.jam_mulai ? item.jam_mulai.slice(0, 5) : '-'}</td><td>${item.role}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editGuru(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('guru', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
+                    tr.innerHTML = sanitizeTableRow(`<td>${index + 1}</td><td>${item.nip || '-'}</td><td class="fw-bold">${item.nama}</td><td>${item.mapel || item.mata_pelajaran_utama || '-'}</td><td>${item.jam_mulai ? item.jam_mulai.slice(0, 5) : '-'}</td><td>${item.role}</td><td class="text-center"><button class="btn btn-outline btn-sm me-1" onclick="editGuru(${item.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-outline btn-sm text-danger" onclick="deleteItem('guru', ${item.id})"><i class="bi bi-trash"></i></button></td>`);
                 }
                 tbody.appendChild(tr);
             });
@@ -949,7 +950,7 @@
             document.getElementById('guru-id').value = item.id;
             document.getElementById('guru-username').value = item.username;
             document.getElementById('guru-nama').value = item.nama;
-            document.getElementById('guru-nip').value = item.nip;
+            document.getElementById('guru-nip').value = item.nip || '';
             document.getElementById('guru-mapel').value = item.mapel || item.mata_pelajaran_utama;
             document.getElementById('guru-jam-mulai').value = item.jam_mulai ? item.jam_mulai.slice(0, 5) : '';
             document.getElementById('guru-role').value = item.role;

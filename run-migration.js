@@ -27,6 +27,15 @@ async function migrate() {
       }
     }
 
+    const [nipColumns] = await sequelize.query("SHOW COLUMNS FROM guru LIKE 'nip'");
+    if (nipColumns.length > 0 && nipColumns[0].Null === 'NO') {
+      console.log('Making guru.nip nullable...');
+      await sequelize.query('ALTER TABLE guru MODIFY COLUMN nip VARCHAR(255) NULL DEFAULT NULL');
+      console.log('Successfully made guru.nip nullable.');
+    } else {
+      console.log('Column guru.nip is already nullable.');
+    }
+
     if (!tables.includes('jurnal_analisis_log')) {
       console.log('Creating table jurnal_analisis_log...');
       await sequelize.query(

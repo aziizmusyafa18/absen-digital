@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const router = express.Router();
 const multer = require('multer');
 const ExcelJS = require('exceljs');
@@ -102,7 +103,7 @@ const fieldMappings = {
     guru: {
         nip: {
             label: 'NIP',
-            required: true,
+            required: false,
             patterns: ['nip', 'no_pegawai', 'nomor_pegawai', 'id_guru', 'employee_id']
         },
         nama: {
@@ -400,32 +401,40 @@ router.post('/process', importLimiter, authMiddleware, adminOnly, async (req, re
                         results.success++;
                     }
                 } else if (entityType === 'guru') {
-                    const [guru, created] = await Guru.findOrCreate({
-                        where: { nip: data.nip },
-                        defaults: {
-                            nama: data.nama,
-                            username: data.username,
-                            password: data.password || getFallbackGuruPassword(),
-                            mapel: '-',
-                            role: 'guru'
-                        }
-                    });
+                    const nip = data.nip ? String(data.nip).trim() || null : null;
+                    const username = data.username ? String(data.username).trim() : '';
 
-                    if (created) {
-                        if (!data.username) {
+                    let guru = null;
+                    if (nip) {
+                        guru = await Guru.findOne({ where: { nip } });
+                    } else if (username) {
+                        guru = await Guru.findOne({ where: { username } });
+                    }
+
+                    let created = false;
+                    if (!guru) {
+                        if (!username) {
                             results.failed++;
-                            results.errors.push({ row: rowNumber, error: `Username wajib diisi untuk guru baru.` });
-                            await guru.destroy();
+                            results.errors.push({
+                                row: rowNumber,
+                                error: nip ? 'Username wajib diisi untuk guru baru.' : 'NIP atau username wajib diisi untuk guru baru.'
+                            });
                             continue;
                         }
-                        const bcrypt = require('bcryptjs');
-                        guru.password = await bcrypt.hash(guru.password, 10);
-                        await guru.save();
+
+                        const hashedPassword = await bcrypt.hash(data.password || getFallbackGuruPassword(), 10);
+                        guru = await Guru.create({
+                            nama: data.nama,
+                            username,
+                            password: hashedPassword,
+                            nip,
+                            mapel: '-',
+                            role: 'guru'
+                        });
+                        created = true;
                         results.success++;
-                    } else {
-                        if (updateExisting && data.nama && guru.nama !== data.nama) {
-                           await guru.update({ nama: data.nama });
-                        }
+                    } else if (updateExisting && data.nama && guru.nama !== data.nama) {
+                        await guru.update({ nama: data.nama });
                     }
 
                     const kelasName = data.kelas?.toLowerCase().trim();
