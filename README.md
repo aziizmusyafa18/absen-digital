@@ -182,8 +182,8 @@ Modul evaluasi pedagogik jurnal KBM berbasis arsitektur **3 Lapis**:
 ## 🗺️ Arsitektur & Diagram Alur
 
 Diagram di bawah merangkum alur berdasarkan kode aktual (`backend/app.js`, `backend/server.js`,
-`backend/routes/*`, `backend/utils/*`, `backend/models/*`, `backend/socket/*`, dan `frontend/public/*`).
-Versi lengkap beserta ERD dan catatan implementasi tersedia di [`docs/DIAGRAM-ALUR.md`](docs/DIAGRAM-ALUR.md).
+`backend/routes/*`, `backend/utils/*`, `backend/models/*`, `backend/socket/*`, dan `frontend/public/*`),
+termasuk ERD, alur submit absensi, dan catatan implementasi.
 
 ### 1. Alur Keseluruhan Aplikasi
 
@@ -195,7 +195,7 @@ flowchart TB
         MASTER["admin-master-data.html"]
         REKAP["admin-rekap.html"]
         WAPAGE["admin-whatsapp.html"]
-        GURUP["guru.html + guru-workspace.js"]
+        GURUP["guru.html + guru-workspace.js<br/>guru / admin yang mengajar"]
         ORTUP["ortu.html (publik)"]
     end
 
@@ -204,7 +204,7 @@ flowchart TB
         GURU["/api/guru"]
         ADMIN["/api/admin"]
         MD["/api/master-data"]
-        IMP["/api/import"]
+        IMP["/api/import<br/>cocok NIP lalu username"]
         RK["/api/rekap"]
         PUB["/api/public"]
         ORTU["/api/ortu"]
@@ -212,12 +212,12 @@ flowchart TB
     end
 
     subgraph CORE["Layanan Inti"]
-        JWT["JWT 24 jam + role"]
+        JWT["authMiddleware + adminOnly<br/>JWT 24 jam + role"]
         SEQ["Sequelize ORM"]
-        SIO["Socket.io"]
-        WA["WhatsApp Gateway + antrean"]
-        CRON["node-cron 14:00"]
-        AI["aiClient.generateGeminiText<br/>fallback model + timeout + cache"]
+        SIO["Socket.io<br/>room admin / guru / orang_tua"]
+        WA["WhatsApp Gateway<br/>whatsapp-web.js + antrean"]
+        CRON["node-cron 14:00 WIB"]
+        AI["generateGeminiText<br/>fallback model + timeout + cache"]
         JIM["JIM v1.0"]
         PAT["Attendance Pattern AI"]
         CTX["Academic Context"]
@@ -231,18 +231,23 @@ flowchart TB
     AUTH --> JWT
     JWT -->|"role = admin"| ADMINP
     JWT -->|"role = guru"| GURUP
-    ORTUP -->|"pencarian siswa"| PUB
+    ORTUP -->|"pencarian NIS"| PUB
     ORTUP -->|"chatbot publik terbatas"| BOT
-    ADMINP --> ADMIN
-    ADMINP --> MD
-    ADMINP --> IMP
-    ADMINP --> RK
-    ADMINP --> WAPAGE
+    ORTUP -->|"token ortu"| ORTU
     GURUP --> GURU
     GURUP --> BOT
-    ADMINP --> BOT
     GURUP -.->|"join-role guru"| SIO
+    ADMINP --> ADMIN
+    ADMINP --> BOT
     ADMINP -.->|"join-role admin"| SIO
+    ADMINP --> MASTER
+    ADMINP --> REKAP
+    ADMINP --> WAPAGE
+    ADMINP -->|"jika punya penugasan guru_kelas"| GURUP
+    MASTER --> MD
+    MASTER -->|"import Excel"| IMP
+    REKAP --> RK
+    WAPAGE --> ADMIN
 
     AUTH --> SEQ
     GURU --> SEQ
@@ -285,6 +290,38 @@ flowchart TB
 | **Guru** | `guru.html` + `guru-workspace.js` | Login → workspace (jadwal, progres, reminder) → absensi + jurnal (+ foto kamera) → preview & analisis JIM → input/rekap/export nilai → analisis siswa berisiko + kirim WA |
 | **Orang tua / publik** | `ortu.html` | Cari siswa via NIS/nama → lihat statistik & riwayat kehadiran bulan ini → chatbot publik terbatas (kehadiran saja) |
 | **Sistem** | `cron.js`, `whatsapp.js` | Setiap 14:00 rekap ketidakhadiran + deteksi pola → antrean WhatsApp → log pengiriman |
+
+> Admin yang juga mengajar memakai satu akun dengan role `admin` dan penugasan `guru_kelas`. Admin tersebut dapat membuka `guru.html`, tetapi hanya kelas dari penugasannya yang terlihat dan boleh diakses. Import guru mencocokkan akun berdasarkan NIP lalu username agar penugasan menempel ke akun yang sudah ada. NIP bersifat opsional untuk guru non-PNS.
+
+#### Alur Submit Absensi Guru (sequence)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant G as Guru / Admin yang mengajar (guru.html)
+    participant API as /api/guru
+    participant DB as MySQL
+    participant IO as Socket.io
+    participant AD as Admin (admin.html)
+
+    G->>API: GET /workspace (Bearer JWT)
+    API->>DB: guru, guru_kelas, jurnal, absensi, nilai
+    DB-->>API: data
+    API-->>G: stats, jadwal, progres, reminder, aktivitas
+    G->>API: GET /kelas/:id/siswa
+    API->>DB: cek GuruKelas + siswa aktif (admin wajib punya penugasan)
+    API-->>G: daftar siswa
+    G->>API: POST /jurnal/preview-analisis (opsional)
+    API-->>G: skor kekayaan 1-10 + tips
+    G->>API: POST /absen { kelas_id, siswa_list, jurnal_data }
+    API->>DB: BEGIN transaction
+    API->>DB: INSERT jurnal (status_masuk, menit_keterlambatan)
+    API->>DB: INSERT absensi per siswa
+    API->>DB: COMMIT
+    API->>IO: emit "new-absen" ke room admin
+    IO-->>AD: notifikasi realtime
+    API-->>G: success + jurnal_id
+```
 
 ### 3. Peta Modul AI
 
@@ -363,7 +400,26 @@ flowchart TD
     M --> O["Simpan ke jurnal.ai_analisis<br/>+ cache memori"]
     N --> O
     O --> P["Modal Cermin Reflektif di UI guru/admin"]
+
+    subgraph GUARD["Guardrail"]
+        G1["Tidak menghakimi guru"]
+        G2["Klaim harus berbasis kutipan"]
+        G3["Label perlu_validasi untuk inferensi"]
+        G4["Anonimisasi nama siswa"]
+        G5["Mode lebih rendah bila ragu"]
+    end
+
+    subgraph ADMIN["Agregasi kurikulum"]
+        R1["GET /api/admin/jurnal-pedagogik/overview"] --> R2["aggregateCurriculumInsights"]
+        R2 --> R3["Distribusi level, rata-rata skor,<br/>kata kunci dominan, rekomendasi"]
+    end
 ```
+
+**Catatan implementasi**
+
+- Skor kekayaan dihitung **deterministik di backend** (bukan oleh AI), lalu AI hanya memilih dan mengisi mode yang sesuai.
+- `aiClient` mencoba model berurutan: model terakhir yang berhasil → `GEMINI_MODEL` dari `.env` → `gemini-flash-lite-latest` → `gemini-2.5-flash-lite` → `gemini-2.5-flash` → `gemini-1.5-flash`. Model yang error masuk cooldown 3 menit (15 menit untuk error 404/unsupported).
+- Mode A selalu dipastikan memiliki `saran_suasana_kelas` lewat `ensureModeASuggestions`, termasuk untuk hasil lama yang tersimpan di database.
 
 ### 5. Alur AI — Deteksi Pola Ketidakhadiran
 
@@ -450,17 +506,20 @@ flowchart TD
     Q --> OUT
 ```
 
+**Khusus guru/admin:** ada jalur cepat `handleGuruClassOverviewQuery` untuk pertanyaan seperti
+“siapa siswa berisiko di kelas saya?” — menghitung 4 minggu terakhir langsung dari DB tanpa Gemini.
+
 ### 7. Alur Notifikasi WhatsApp
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant CRON as node-cron / Admin
+    participant CRON as node-cron 14:00 / Admin trigger
     participant DB as MySQL
-    participant PAT as Attendance Pattern AI
-    participant AI as Gemini
+    participant PAT as attendancePatternAI
+    participant AI as Gemini (prompt WA)
     participant Q as Antrean pesan
-    participant WA as WhatsApp Web
+    participant WA as whatsapp-web.js
     participant LOG as log_notifikasi
 
     CRON->>DB: Ambil absensi hari ini (status bukan hadir)
@@ -480,6 +539,22 @@ sequenceDiagram
         WA-->>LOG: sent / delivered / read
     end
 ```
+
+### 8. Perbaikan yang Sudah Diterapkan
+
+Temuan pemeriksaan kode sudah diperbaiki tanpa mengubah alur fitur:
+
+1. **`backend/routes/orangTua.js` dipasang di `app.js`** (`/api/ortu`) dan dilindungi `authMiddleware` + `ortuOnly`.
+2. **Chatbot portal orang tua kini punya mode publik terbatas.** Tanpa token, `POST /api/chatbot/ask` wajib menyertakan `student_token` bertanda tangan dari hasil pencarian NIS dan hanya menjawab kehadiran; nilai, catatan guru, dan data siswa lain ditolak. Dengan token, alur lama tetap sama.
+3. **`rekap.js` → `GET /per-kelas/:kelas_id` memakai `kelas.Siswas`**, sesuai asosiasi Sequelize.
+4. **`import.js` hanya mengekspor router sekali.**
+5. **`cron.js` dan `POST /api/admin/notifikasi/trigger` memakai `generateGeminiText`** dari `aiClient.js`, sehingga ikut fallback chain, timeout, dan cooldown model.
+6. **Enum `absensi.status` mendukung `sakit`** (`hadir / izin / sakit / tanpa_ket`) di model, migrasi startup, dan skema SQL.
+7. **README disinkronkan** dengan implementasi analisis pola absensi dan rantai model Gemini.
+8. **Typo `siswa.Kela` dihapus** di `attendancePatternAI.js`, `publicSearch.js`, dan `academicContext.js`.
+9. **`publicSearch` mengembalikan `student_token` bertanda tangan** agar widget chatbot publik dapat mengakses data kehadiran tanpa membuka `siswa_id` bebas.
+10. **`auth.js` menerima role `ortu` maupun `orang_tua`** untuk endpoint profil.
+11. **Admin yang mengajar memakai satu akun `admin`** dengan penugasan `guru_kelas`; akses kelas mengikuti penugasan (tanpa fallback semua kelas), menu Panel Guru muncul jika ada penugasan, dan import mencocokkan akun berdasarkan NIP lalu username. NIP juga dibuat opsional (`NULL`) untuk guru non-PNS.
 
 ---
 
@@ -517,8 +592,8 @@ Struktur relasi tabel utama dalam ADINDA:
 │      Guru       │       │      Kelas      │       │     Jurusan     │
 ├─────────────────┤       ├─────────────────┤       ├─────────────────┤
 │ id (PK)         │       │ id (PK)         │       │ id (PK)         │
-│ nama, nip       │       │ nama, tingkat   │       │ nama            │
-│ mapel           │       │ jurusan_id (FK)─┼───────┤ singkatan       │
+│ nama, nip (opt) │       │ nama, tingkat   │       │ nama            │
+│ mapel, role     │       │ jurusan_id (FK)─┼───────┤ singkatan       │
 │ jam_mulai       │       └────────┬────────┘       └─────────────────┘
 │ foto            │                │
 └────────┬────────┘                │
@@ -548,6 +623,101 @@ Struktur relasi tabel utama dalam ADINDA:
 ```
 
 > `Guru.nip` bersifat opsional (`NULL`) untuk guru non-PNS dan tetap unik jika diisi. `Guru.role` membedakan `guru` dan `admin`; admin yang juga mengajar memakai baris `guru` yang sama dengan penugasan kelas di `guru_kelas`.
+
+### ERD Ringkas
+
+```mermaid
+erDiagram
+    JURUSAN ||--o{ KELAS : memiliki
+    KELAS ||--o{ SISWA : berisi
+    KELAS ||--o{ JURNAL : "KBM di"
+    GURU ||--o{ JURNAL : menulis
+    GURU ||--o{ GURU_KELAS : ditugaskan
+    KELAS ||--o{ GURU_KELAS : diajar
+    JURNAL ||--o{ ABSENSI : mencatat
+    SISWA ||--o{ ABSENSI : memiliki
+    GURU ||--o{ NILAI : memberi
+    SISWA ||--o{ NILAI : menerima
+    KELAS ||--o{ NILAI : terkait
+    SISWA }o--o{ ORANG_TUA : "wali"
+    SISWA ||--o{ LOG_NOTIFIKASI : menerima
+
+    GURU {
+        int id PK
+        string username
+        string password
+        string nama
+        string nip "nullable, unik"
+        string mapel
+        time jam_mulai
+        enum role "guru / admin"
+        string foto
+    }
+    KELAS {
+        int id PK
+        string nama
+        string tingkat
+        string tahun_ajaran
+        int jurusan_id FK
+    }
+    SISWA {
+        int id PK
+        string nis
+        string nama
+        string kelamin
+        string status
+        int kelas_id FK
+        string no_hp_ortu
+        string nama_ortu
+    }
+    JURNAL {
+        int id PK
+        int guru_id FK
+        int kelas_id FK
+        datetime tanggal
+        time jam_mulai
+        time jam_selesai
+        string mata_pelajaran
+        text materi
+        text catatan
+        longtext foto_kegiatan
+        enum status_masuk
+        int menit_keterlambatan
+        longtext ai_analisis
+    }
+    ABSENSI {
+        int id PK
+        int jurnal_id FK
+        int siswa_id FK
+        enum status
+        text keterangan
+    }
+    NILAI {
+        int id PK
+        int guru_id FK
+        int kelas_id FK
+        int siswa_id FK
+        float nilai
+        string keterangan
+        string mata_pelajaran
+        datetime tanggal
+    }
+    GURU_KELAS {
+        int id PK
+        int guru_id FK
+        int kelas_id FK
+        string mata_pelajaran
+        time jam_mulai
+    }
+    LOG_NOTIFIKASI {
+        int id PK
+        text pesan
+        string no_tujuan
+        string status
+        string keterangan
+        int siswa_id FK
+    }
+```
 
 ---
 
